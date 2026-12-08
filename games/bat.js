@@ -226,7 +226,7 @@
       if (pitches < 2 && mode !== "flight") {
         ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "600 15px system-ui, sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("👆 Tap when the snowball hits the gold ring", 180, 582);
+        ctx.fillText("👆 Tap when the snowball hits the gold ring", 180, 582, 340);
       }
       requestAnimationFrame(tick);
     }

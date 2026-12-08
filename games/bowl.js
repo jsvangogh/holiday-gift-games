@@ -271,7 +271,7 @@
       drawBall();
       if (mode === "aim" && !pts && throws < 2) {
         ctx.fillStyle = "#1d4f75"; ctx.font = "600 15px system-ui, sans-serif"; ctx.textAlign = "center";
-        ctx.fillText(throws ? "Tip: a bigger bend makes a wider curve" :"👆 Swipe a curve up the lane to spin the ball", CX, 578);
+        ctx.fillText(throws ? "Tip: a bigger bend makes a wider curve" :"👆 Swipe a curve up the lane to spin the ball", CX, 578, 340);
       }
       requestAnimationFrame(tick);
     }

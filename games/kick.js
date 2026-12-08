@@ -242,7 +242,7 @@
           : misses >= 3 ? "The arrow is slower now. You've got this!" : "";
         if (tip) {
           ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.font = "600 15px system-ui, sans-serif"; ctx.textAlign = "center";
-          ctx.fillText(tip, CX, 584);
+          ctx.fillText(tip, CX, 584, 340);
         }
       }
       requestAnimationFrame(tick);
