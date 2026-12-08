@@ -219,6 +219,7 @@
         ctx.fillStyle = "rgba(20,60,90,.18)";
         ctx.beginPath(); ctx.ellipse(o.x + 3, o.y + o.r * 0.7, o.r * 0.95, o.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
         ctx.font = o.r * 2.2 + "px serif";
+        ctx.fillStyle = "#000"; // solid fill so the emoji isn't drawn faded in some browsers
         ctx.fillText(o.e, o.x, o.y);
       }
     }

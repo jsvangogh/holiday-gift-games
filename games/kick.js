@@ -151,6 +151,7 @@
     }
     function drawBall() {
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.globalAlpha = 1; ctx.fillStyle = "#000"; // solid fill so emoji aren't drawn faded in some browsers
       if (!ball) {
         ctx.font = "34px serif"; ctx.fillText("🏈", CX, TEE_Y);
         return;
@@ -160,6 +161,7 @@
         ctx.fillStyle = "rgba(0,0,0,.25)";
         ctx.beginPath(); ctx.ellipse(p.x, p.ground, p.size * 0.45, p.size * 0.15, 0, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.fillStyle = "#000";
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ball.spin);
       ctx.font = p.size + "px serif"; ctx.fillText("🏈", 0, 0);
       ctx.restore();
@@ -193,7 +195,7 @@
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
       drawField();
       drawPosts();
-      ctx.font = "40px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "40px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
       ctx.fillText("🦌", CX - 44, TEE_Y + 4);
       if (mode === "aim") drawAim();
       drawBall();
