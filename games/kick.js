@@ -1,15 +1,19 @@
 // Frosty Field Goal: an aiming arrow sweeps back and forth; tap to kick. Wind (shown by the blowing snow)
-// pushes the ball sideways, so aim into it. Make 5 field goals; the posts get narrower each time.
+// pushes the ball sideways, so aim into it. Snowman blockers slide back and forth in front of the ball
+// from kick 3 on. Make 8 field goals; the posts get narrower and the wind stronger each time.
 // Can't be lost: a miss retries the same kick, and after a few misses the arrow slows down.
 (window.GAMES ||= {}).kick = {
   title: "Frosty Field Goal",
   icon: "🏈",
-  howTo: "Tap to kick when the arrow points the right way. Watch the blowing snow: the wind pushes the ball, so aim into it. Make 5 field goals!",
+  howTo: "Tap to kick when the arrow points the right way. The wind pushes the ball, so aim into it, and time your kick past the sliding snowman blockers. Make 8 field goals!",
   start(container, done) {
-    const GOAL = 5;
-    const HALF_W = [80, 68, 58, 50, 44]; // half the gap between the uprights, per kick
-    const WIND = [0, 5, 7, 9, 11];       // mph
-    const YARDS = [20, 28, 35, 42, 48];
+    const GOAL = 8;
+    const HALF_W = [70, 61, 54, 48, 43, 38, 34, 30]; // half the gap between the uprights, per kick
+    const WIND = [0, 5, 8, 10, 12, 14, 16, 18];      // mph
+    const YARDS = [20, 25, 30, 35, 40, 45, 50, 55];
+    const BLOCKERS = [0, 0, 1, 1, 2, 2, 2, 3];        // sliding snowmen per kick
+    const BLOCK_Y = [482, 462, 444];                  // their rows on the field (nearest first)
+    const BLOCK_HALF = 17;                            // half a snowman's width, for hits
     const { stage, progress } = GameKit.frame(container, "🏈 0 / " + GOAL);
     const label = container.querySelector(".label");
     const canvas = document.createElement("canvas");
@@ -33,13 +37,22 @@
     addEventListener("resize", resize);
 
     let made = 0, misses = 0, kicks = 0, mode = "aim", aimT = 0, clock = 0, wait = 0, running = true;
-    let wind = 0, hw = HALF_W[0], ball = null, angle = 0;
+    let wind = 0, hw = HALF_W[0], ball = null, angle = 0, blockers = [], bClock = 0;
     const flakes = Array.from({ length: 45 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, s: 1 + Math.random() * 2.2, v: 25 + Math.random() * 30 }));
     const speckles = Array.from({ length: 70 }, () => ({ u: Math.random(), v: Math.random() }));
 
     function setup(newWind) {
       hw = HALF_W[made];
-      if (newWind) wind = made ? (Math.random() < 0.5 ? -1 : 1) * WIND[made] : 0;
+      if (newWind) {
+        wind = made ? (Math.random() < 0.5 ? -1 : 1) * WIND[made] : 0;
+        blockers = Array.from({ length: BLOCKERS[made] }, (_, i) => ({
+          y: BLOCK_Y[i],
+          amp: 55 + Math.random() * 40,
+          sp: (1.1 + made * 0.15 + Math.random() * 0.5) * (i % 2 ? -1 : 1),
+          ph: Math.random() * Math.PI * 2,
+          x: CX,
+        }));
+      }
       ball = null; mode = "aim"; aimT = Math.random() * 2;
       label.textContent = "🏈 " + made + " / " + GOAL;
     }
@@ -68,7 +81,7 @@
         made++;
         progress(made / GOAL);
         label.textContent = "🏈 " + made + " / " + GOAL;
-        GameKit.toast(stage, made >= GOAL ? "🎉 5 field goals!" : "It's good! 🎉");
+        GameKit.toast(stage, made >= GOAL ? "🎉 " + GOAL + " field goals!" : "It's good! 🎉");
         misses = 0; mode = "wait"; wait = 1.4;
         navigator.vibrate?.([30, 40, 60]);
       } else {
@@ -173,8 +186,21 @@
       last = now; clock += dt;
       const period = misses >= 3 ? 3.2 : 2.2;
       if (mode === "aim") { aimT += dt; angle = AMP * Math.sin((aimT * 2 * Math.PI) / period); }
+      if (!(ball && ball.blocked)) bClock += dt; // the snowman that blocks a kick stays put to show it
+      for (const b of blockers) b.x = CX + b.amp * Math.sin(bClock * b.sp + b.ph);
       if (ball && !ball.stop && ball.u < 1.25) {
+        const before = ballPos(ball.u).ground;
         ball.u += dt / 1.3; ball.spin += dt * 9;
+        const p = ballPos(ball.u);
+        for (const b of blockers) {
+          if (!ball.judged && before > b.y && p.ground <= b.y && Math.abs(p.x - b.x) < BLOCK_HALF + 6) {
+            ball.judged = true; ball.stop = true; ball.blocked = true;
+            misses++;
+            GameKit.toast(stage, "Blocked! ⛄");
+            navigator.vibrate?.(80);
+            mode = "wait"; wait = 1.2;
+          }
+        }
         if (ball.u >= 1 && !ball.judged) judge();
       }
       if (mode === "wait") {
@@ -195,7 +221,14 @@
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
       drawField();
       drawPosts();
-      ctx.font = "40px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (const b of [...blockers].sort((a, c) => a.y - c.y)) { // farther snowmen first
+        ctx.fillStyle = "rgba(0,0,0,.25)";
+        ctx.beginPath(); ctx.ellipse(b.x, b.y, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#000"; ctx.font = "44px serif";
+        ctx.fillText("⛄", b.x, b.y - 20);
+      }
+      ctx.font = "40px serif"; ctx.fillStyle = "#000";
       ctx.fillText("🦌", CX - 44, TEE_Y + 4);
       if (mode === "aim") drawAim();
       drawBall();
@@ -205,6 +238,7 @@
       if (mode === "aim") {
         const tip = kicks === 0 ? "👆 Tap to kick when the arrow points at the posts"
           : wind && made === 1 ? "The wind pushes the ball, so aim into it!"
+          : made === 2 && misses < 2 ? "Kick when the snowman is out of the way!"
           : misses >= 3 ? "The arrow is slower now. You've got this!" : "";
         if (tip) {
           ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.font = "600 15px system-ui, sans-serif"; ctx.textAlign = "center";
