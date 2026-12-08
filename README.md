@@ -3,7 +3,7 @@
 Little phone games that unlock an Amazon gift card code. Each person gets a card with a QR code; scanning it opens their game, and winning shows their code.
 
 ## Try it first
-Open `index.html#demo-catch`, `#demo-pairs`, `#demo-lights`, `#demo-bowl`, `#demo-bat` or `#demo-kick` on your hosted site (fake codes).
+Open `index.html#demo-catch`, `#demo-pairs`, `#demo-lights`, `#demo-bowl`, `#demo-bat` or `#demo-kick` on your hosted site (fake codes), or `#demo-combo` to try three games in a row.
 The games: **Sleigh Catch** (catch 20 presents, dodge coal), **Frosty Pairs** (find 10 matching pairs), **Twinkle Tree** (repeat the light pattern for 6 rounds), **Candy Cane Lanes** (swipe a curve to spin a bowling ball around trees and snowmen; get a strike on 3 lanes), **Snowball Slugger** (tap to swing a candy cane bat at a snowman's pitches; hit 5 home runs), **Frosty Field Goal** (tap to kick when the arrow is lined up, aiming into the wind and past sliding snowman blockers; make 8 field goals). None can be lost; a mistake just costs a little time.
 
 ## Put it online for free (GitHub Pages, about 10 minutes)
@@ -17,7 +17,7 @@ Other free options work too (Netlify, Cloudflare Pages): any host that serves pl
 ## Add your family
 1. Open `maker.html` on your site (or double-click it on your computer).
 2. Paste your site's address in step 1.
-3. Add each person: name, game, gift card code, optional note.
+3. Add each person: name, games, gift card code, optional note. Tap one game, or tap several in the order you want them played: the code only unlocks after the last one. If someone stops partway, scanning again picks up at their next game.
 4. Click **Download gifts.js**, then upload it to your site, replacing the old `gifts.js` (on GitHub: **Add file → Upload files**, drop it in, commit).
 5. Click **Save backup** and keep that file private: it has the real codes.
 6. Use each person's **test** link to check it, then **Print cards**.

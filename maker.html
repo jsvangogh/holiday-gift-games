@@ -28,6 +28,10 @@
     .hint { font-size: 13px; color: #5d6a63; margin: 6px 0 0; }
     .warn { background: #fff4d6; border-left: 4px solid var(--gold); padding: 10px 14px; border-radius: 8px; font-size: 14px; }
     .ok { color: #1d7a45; font-weight: 600; }
+    .picker { display: flex; flex-wrap: wrap; gap: 8px; }
+    .picker button { position: relative; background: #fff; color: #1b2a23; border: 2px solid #cfcabb; padding: 8px 14px; }
+    .picker button.on { border-color: var(--pine); background: #e6f2ec; }
+    .picker button b { position: absolute; top: -9px; right: -7px; background: var(--berry); color: #fff; border-radius: 999px; min-width: 20px; height: 20px; font-size: 12px; display: grid; place-items: center; }
 
     /* Printable cards */
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 14px; }
@@ -63,18 +67,10 @@
 
     <h2>2. Add a person</h2>
     <div class="panel">
-      <div class="two">
-        <div><label for="name">Name (shown in the game)</label><input id="name" placeholder="Maya"></div>
-        <div><label for="game">Game</label>
-          <select id="game">
-            <option value="catch">🛷 Sleigh Catch</option>
-            <option value="pairs">🧦 Frosty Pairs</option>
-            <option value="lights">💡 Twinkle Tree</option>
-            <option value="bowl">🎳 Candy Cane Lanes</option>
-            <option value="bat">⚾ Snowball Slugger</option>
-            <option value="kick">🏈 Frosty Field Goal</option>
-          </select></div>
-      </div>
+      <label for="name">Name (shown in the game)</label><input id="name" placeholder="Maya">
+      <label>Games, tapped in the order they'll be played</label>
+      <div class="picker" id="picker"></div>
+      <p class="hint" id="order"></p>
       <label for="code">Amazon gift card code</label>
       <input id="code" placeholder="AB12-CDEFGH-IJKL" autocomplete="off" spellcheck="false">
       <label for="msg">Note (optional, shown with the code)</label>
@@ -119,6 +115,26 @@
   };
   const linkFor = (p) => (siteUrl() || "https://YOUR-SITE/") + "#" + p.token;
   const save = () => localStorage.setItem("maker:people", JSON.stringify(people));
+  // Each person plays one or more games in order. Older entries saved a single `game`.
+  const gamesOf = (p) => (p.games || String(p.game || "").split(",")).filter((k) => GAMES[k]);
+
+  // Game picker: tap games in the order they should be played; tap again to remove one.
+  let chosen = [];
+  function renderPicker() {
+    $("picker").innerHTML = Object.entries(GAMES).map(([k, label]) => {
+      const n = chosen.indexOf(k) + 1;
+      return `<button type="button" data-k="${k}" class="${n ? "on" : ""}">${label}${n ? `<b>${n}</b>` : ""}</button>`;
+    }).join("");
+    $("order").textContent = chosen.length
+      ? (chosen.length > 1 ? `They'll play ${chosen.length} games in a row: ` : "They'll play: ") + chosen.map((k) => GAMES[k]).join(" → ")
+      : "Pick one game, or several to play in a row before the code unlocks.";
+  }
+  $("picker").addEventListener("click", (e) => {
+    const k = e.target.closest("button")?.dataset.k;
+    if (!k) return;
+    chosen = chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k];
+    renderPicker();
+  });
 
   function qrSvg(text) {
     const q = qrcode(0, "M");
@@ -129,13 +145,13 @@
 
   function render() {
     $("list").innerHTML = people.length ? people.map((p, i) => `<tr>
-      <td>${esc(p.name)}</td><td>${GAMES[p.game]}</td><td><code>${esc(p.code)}</code></td>
+      <td>${esc(p.name)}</td><td>${gamesOf(p).map((k) => GAMES[k]).join(" → ")}</td><td><code>${esc(p.code)}</code></td>
       <td><a href="${esc(linkFor(p))}" target="_blank">test</a></td>
       <td><button class="danger" data-del="${i}">Remove</button></td></tr>`).join("")
       : `<tr><td colspan="5" class="hint">Nobody yet.</td></tr>`;
     $("cards").innerHTML = people.map((p) => `<div class="gift-card">
       <h3>Merry Christmas, ${esc(p.name)}!</h3>
-      <p>Scan to play for your gift 🎁</p>
+      <p>${gamesOf(p).length > 1 ? `Scan and beat ${gamesOf(p).length} games to unlock your gift 🎁` : "Scan to play for your gift 🎁"}</p>
       <div class="qr">${qrSvg(linkFor(p))}</div>
       <small>Open your phone's camera and point it at the code.</small></div>`).join("");
   }
@@ -145,7 +161,8 @@
   $("add").onclick = () => {
     const name = $("name").value.trim(), code = $("code").value.trim();
     if (!name || !code) { alert("Please fill in a name and a code."); return; }
-    people.push({ name, game: $("game").value, code, message: $("msg").value.trim(), token: GiftCrypto.newToken() });
+    if (!chosen.length) { alert("Please pick at least one game."); return; }
+    people.push({ name, games: [...chosen], code, message: $("msg").value.trim(), token: GiftCrypto.newToken() });
     save(); render();
     $("name").value = ""; $("code").value = ""; $("msg").value = "";
     $("added").textContent = "Added " + name + " ✓";
@@ -170,7 +187,7 @@
     const lines = [];
     for (const p of people) {
       const box = await GiftCrypto.seal(p.token, { name: p.name, code: p.code, message: p.message });
-      lines.push(`  ${JSON.stringify(await GiftCrypto.idFor(p.token))}: ${JSON.stringify({ game: p.game, ...box })},`);
+      lines.push(`  ${JSON.stringify(await GiftCrypto.idFor(p.token))}: ${JSON.stringify({ game: gamesOf(p).join(","), ...box })},`);
     }
     download("gifts.js", `// Made with maker.html on ${new Date().toLocaleDateString()}. Scrambled data only; safe to publish.\nwindow.GIFTS = {\n${lines.join("\n")}\n};\n`, "text/javascript");
   };
@@ -188,6 +205,7 @@
     if (!siteUrl()) { alert("Add your site's address in step 1 first, so the QR codes point to the right place."); return; }
     window.print();
   };
+  renderPicker();
   render();
 })();
 </script>

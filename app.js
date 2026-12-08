@@ -59,29 +59,52 @@
       show(`<p class="big">🤔</p><h1>Hmm…</h1><p>This link doesn't match a gift. Try scanning the QR code on your card again.</p>`);
       return;
     }
-    const gameKey = window.GAMES[box.game] ? box.game : Object.keys(window.GAMES)[0];
-    const doneKey = "won:" + id;
-    if (localStorage.getItem(doneKey)) {
+    // box.game is one game ("bowl") or a string of games played in order ("bowl,bat,kick").
+    let games = String(box.game || "").split(",").map((k) => k.trim()).filter((k) => window.GAMES[k]);
+    if (!games.length) games = [Object.keys(window.GAMES)[0]];
+    const run = { gift, games, id };
+    if (store.get("won:" + id)) {
       const s = show(`<p class="big">⭐</p><h1>Welcome back, ${esc(gift.name)}!</h1><p>You already won this one.</p>
         <div class="row"><button class="btn gold" data-a="code">Show my gift</button><button class="btn ghost" data-a="play">Play again</button></div>`);
       s.querySelector('[data-a="code"]').onclick = () => reveal(gift, false);
-      s.querySelector('[data-a="play"]').onclick = () => intro(gift, gameKey, doneKey);
+      s.querySelector('[data-a="play"]').onclick = () => intro(run, 0);
       return;
     }
-    intro(gift, gameKey, doneKey);
+    const stage = Math.min(games.length - 1, +store.get("stage:" + id) || 0);
+    intro(run, stage);
   }
 
-  function intro(gift, gameKey, doneKey) {
-    const game = window.GAMES[gameKey];
-    const s = show(`<p class="big">${game.icon}</p><h1>Hi ${esc(gift.name)}!</h1>
-      <p>Your gift is hidden inside a little game.</p>
-      <p><b>${esc(game.title)}</b><br>${esc(game.howTo)}</p>
-      <button class="btn">Let's play!</button>`);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  };
+  const lineup = (games, at) => `<p class="lineup">${games.map((k, i) =>
+    `<span class="${i < at ? "won" : i === at ? "now" : ""}">${window.GAMES[k].icon}</span>`).join("<i>→</i>")}</p>`;
+
+  // Shows the intro for game number `at` (0-based): the welcome screen for the first, a
+  // "nice job, next up" screen between games, or a "welcome back" screen when resuming.
+  function intro(run, at, justWon) {
+    const { gift, games } = run;
+    const game = window.GAMES[games[at]];
+    const many = games.length > 1;
+    let head;
+    if (justWon) head = `<p class="big">⭐</p><h1>Game ${at} of ${games.length} done!</h1>${lineup(games, at)}<p>Next up:</p>`;
+    else if (at > 0) head = `<p class="big">${game.icon}</p><h1>Welcome back, ${esc(gift.name)}!</h1>${lineup(games, at)}<p>You've beaten ${at} of ${games.length} games. Next up:</p>`;
+    else if (many) head = `<p class="big">🎁</p><h1>Hi ${esc(gift.name)}!</h1><p>Your gift is locked behind <b>${games.length} games</b>. Beat them all to unlock it!</p>${lineup(games, 0)}`;
+    else head = `<p class="big">${game.icon}</p><h1>Hi ${esc(gift.name)}!</h1><p>Your gift is hidden inside a little game.</p>`;
+    const s = show(`${head}
+      <p><b>${many ? `${at + 1}. ` : ""}${esc(game.title)}</b><br>${esc(game.howTo)}</p>
+      <button class="btn">${justWon ? "Next game!" : "Let's play!"}</button>`);
     s.querySelector("button").onclick = () => {
       app.innerHTML = "";
       game.start(app, () => {
-        try { localStorage.setItem(doneKey, "1"); } catch {}
-        reveal(gift, true);
+        if (at + 1 < games.length) {
+          store.set("stage:" + run.id, at + 1);
+          intro(run, at + 1, true);
+        } else {
+          store.set("won:" + run.id, "1");
+          reveal(gift, true);
+        }
       });
     };
   }

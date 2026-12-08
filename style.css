@@ -29,6 +29,13 @@ h1 { font-size: clamp(28px, 8vw, 40px); margin: 0; line-height: 1.1; }
 p { margin: 0; font-size: 18px; line-height: 1.45; max-width: 26em; }
 .big { font-size: 72px; line-height: 1; }
 .muted { opacity: .75; font-size: 15px; }
+/* Row of game icons for a string of games: done ones dimmed with a check, the current one ringed in gold */
+.lineup { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 8px 0; }
+.lineup span { position: relative; font-size: 30px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.1); }
+.lineup span.won { opacity: .5; }
+.lineup span.won::after { content: "✓"; position: absolute; right: -2px; bottom: -2px; font-size: 14px; font-weight: 800; background: #36c26a; color: #fff; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
+.lineup span.now { box-shadow: 0 0 0 3px var(--gold); background: rgba(244,197,66,.18); }
+.lineup i { font-style: normal; opacity: .6; }
 
 .btn {
   appearance: none; border: 0; border-radius: 999px; padding: 16px 34px; font: inherit; font-size: 20px; font-weight: 700;
