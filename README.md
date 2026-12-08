@@ -3,8 +3,8 @@
 Little phone games that unlock an Amazon gift card code. Each person gets a card with a QR code; scanning it opens their game, and winning shows their code.
 
 ## Try it first
-Open `index.html#demo-catch`, `#demo-pairs`, `#demo-lights` or `#demo-bowl` on your hosted site (fake codes).
-The games: **Sleigh Catch** (catch 20 presents, dodge coal), **Frosty Pairs** (find 10 matching pairs), **Twinkle Tree** (repeat the light pattern for 6 rounds), **Candy Cane Lanes** (swipe a curve to spin a bowling ball around trees and snowmen; get a strike on 3 lanes). None can be lost; a mistake just costs a little time.
+Open `index.html#demo-catch`, `#demo-pairs`, `#demo-lights`, `#demo-bowl`, `#demo-bat` or `#demo-kick` on your hosted site (fake codes).
+The games: **Sleigh Catch** (catch 20 presents, dodge coal), **Frosty Pairs** (find 10 matching pairs), **Twinkle Tree** (repeat the light pattern for 6 rounds), **Candy Cane Lanes** (swipe a curve to spin a bowling ball around trees and snowmen; get a strike on 3 lanes), **Snowball Slugger** (tap to swing a candy cane bat at a snowman's pitches; hit 5 home runs), **Frosty Field Goal** (tap to kick when the arrow is lined up, aiming into the wind; make 5 field goals). None can be lost; a mistake just costs a little time.
 
 ## Put it online for free (GitHub Pages, about 10 minutes)
 1. Make a free account at github.com, then click **New repository**. Name it `holiday-gift-games`, set it to **Public**, and create it.

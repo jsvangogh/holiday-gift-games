@@ -71,6 +71,8 @@
             <option value="pairs">🧦 Frosty Pairs</option>
             <option value="lights">💡 Twinkle Tree</option>
             <option value="bowl">🎳 Candy Cane Lanes</option>
+            <option value="bat">⚾ Snowball Slugger</option>
+            <option value="kick">🏈 Frosty Field Goal</option>
           </select></div>
       </div>
       <label for="code">Amazon gift card code</label>
@@ -104,7 +106,7 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const GAMES = { catch: "🛷 Sleigh Catch", pairs: "🧦 Frosty Pairs", lights: "💡 Twinkle Tree", bowl: "🎳 Candy Cane Lanes" };
+  const GAMES = { catch: "🛷 Sleigh Catch", pairs: "🧦 Frosty Pairs", lights: "💡 Twinkle Tree", bowl: "🎳 Candy Cane Lanes", bat: "⚾ Snowball Slugger", kick: "🏈 Frosty Field Goal" };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   let people = JSON.parse(localStorage.getItem("maker:people") || "[]");
   $("site").value = localStorage.getItem("maker:site") || "";
