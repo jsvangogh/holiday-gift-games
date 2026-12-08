@@ -1,7 +1,22 @@
 // Main flow: read the link's token -> find & unlock the gift -> intro -> game -> reveal.
 (() => {
   const app = document.getElementById("app");
-  const ALL = Object.assign({}, window.DEMO_GIFTS || {}, window.GIFTS || {});
+  let ALL = Object.assign({}, window.DEMO_GIFTS || {}, window.GIFTS || {});
+
+  // Browsers may keep an old gifts.js/demos.js for a few minutes after an update. If a link
+  // doesn't match, fetch fresh copies (bypassing the cache) and look again before giving up.
+  function loadFresh(src) {
+    return new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = src + "?fresh=" + Date.now();
+      s.onload = s.onerror = resolve;
+      document.head.appendChild(s);
+    });
+  }
+  async function refreshGifts() {
+    await Promise.all([loadFresh("gifts.js"), loadFresh("demos.js")]);
+    ALL = Object.assign({}, window.DEMO_GIFTS || {}, window.GIFTS || {});
+  }
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   function show(html) {
@@ -36,6 +51,7 @@
       return;
     }
     const id = await GiftCrypto.idFor(token);
+    if (!ALL[id]) await refreshGifts();
     const box = ALL[id];
     let gift;
     try { gift = box && (await GiftCrypto.open(token, box)); } catch { gift = null; }
