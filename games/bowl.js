@@ -89,7 +89,8 @@
       for (let i = 0; i < n && mode === "roll"; i++) {
         step(ball, ds);
         ball.rot += (ds / BR) * (ball.k < 0 ? -1 : 1);
-        if (!ball.gutter && Math.abs(ball.x - CX) > HALF - BR * 0.4) {
+        if (firstHit && Math.abs(ball.x - CX) > HALF + BR) { ball.gone = true; mode = "settle"; wait = 1.3; return; } // rolled off after hitting pins
+        if (!ball.gutter && !firstHit && Math.abs(ball.x - CX) > HALF - BR * 0.4) {
           ball.gutter = true; ball.k = 0; ball.phi = 0;
           ball.x = ball.x < CX ? LANE_L - 9 : LANE_R + 9;
           GameKit.toast(stage, "Gutter ball!");
@@ -251,22 +252,6 @@
       ctx.restore();
       ctx.fillStyle = "rgba(255,255,255,.75)"; circle(ball.x - 4, ball.y - 5, 2.6); ctx.fill();
     }
-    function drawAim() {
-      if (!pts) return;
-      ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.lineJoin = "round";
-      ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
-      ctx.strokeStyle = "rgba(29,79,117,.5)"; ctx.lineWidth = 2; ctx.stroke();
-      const s = shotFrom(pts);
-      if (!s) return;
-      const b = { x: ball.x, y: ball.y, phi: s.phi, k: s.k };
-      ctx.fillStyle = "#e0a800";
-      for (let i = 1; b.y > START_Y - D * 0.42; i++) { // preview the first part of the path only
-        step(b, 4);
-        if (hitsObstacle(b) || Math.abs(b.x - CX) > HALF) break;
-        if (i % 4 === 0) { circle(b.x, b.y, 2.6); ctx.fill(); }
-      }
-    }
-
     function tick(now) {
       if (!running) return;
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -282,7 +267,6 @@
       drawObstacles();
       for (const p of pins) if (p.down) drawPin(p);
       for (const p of pins) if (!p.down) drawPin(p);
-      drawAim();
       drawBall();
       if (mode === "aim" && !pts && throws < 2) {
         ctx.fillStyle = "#1d4f75"; ctx.font = "600 15px system-ui, sans-serif"; ctx.textAlign = "center";
