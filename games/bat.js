@@ -167,10 +167,6 @@
       ctx.strokeStyle = "#d8203a"; ctx.setLineDash([7, 7]); ctx.lineCap = "butt";
       ctx.beginPath(); ctx.moveTo(PIVOT.x, PIVOT.y); ctx.lineTo(tx, ty); ctx.stroke();
       ctx.setLineDash([]);
-      // candy cane hook at the far end of the bat
-      const nx = -Math.sin(a), ny = Math.cos(a);
-      ctx.strokeStyle = "#d8203a"; ctx.lineWidth = 6; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.arc(tx + nx * 7, ty + ny * 7, 7, a + Math.PI * 1.5, a + Math.PI * 0.5, true); ctx.stroke();
     }
 
     function tick(now) {
