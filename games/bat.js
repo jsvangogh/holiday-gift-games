@@ -147,9 +147,10 @@
       g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#bcdcf0");
       ctx.fillStyle = g; circle(x, y, r); ctx.fill();
     }
-    // The bat rests cocked over the elf's shoulder, sweeps across the plate (pointing left at contact)
-    // and follows through up toward the pitcher. Angles are canvas radians: 0 = right, increasing = clockwise.
-    const REST = -0.65, FOLLOW = 4.45;
+    // The bat rests 45° below flat, pointing back away from the plate, sweeps across the plate (pointing
+    // left at contact) and follows through up toward the pitcher. Angles are canvas radians:
+    // 0 = right, increasing = clockwise.
+    const REST = Math.PI / 4, FOLLOW = 4.45;
     function batAngle() {
       if (swingT < 0) return REST;
       if (swingT < 0.16) { const k = swingT / 0.16; return lerp(REST, FOLLOW, 1 - (1 - k) ** 2); }
@@ -225,7 +226,7 @@
       if (pitches < 2 && mode !== "flight") {
         ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "600 15px system-ui, sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("👆 Tap to swing when the snowball hits the gold ring", 180, 582);
+        ctx.fillText("👆 Tap when the snowball hits the gold ring", 180, 582);
       }
       requestAnimationFrame(tick);
     }
