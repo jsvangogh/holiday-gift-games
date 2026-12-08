@@ -1,0 +1,30 @@
+# Holiday Gift Games
+
+Little phone games that unlock an Amazon gift card code. Each person gets a card with a QR code; scanning it opens their game, and winning shows their code.
+
+## Try it first
+Open `index.html#demo-catch`, `#demo-pairs` or `#demo-lights` on your hosted site (fake codes).
+The games: **Sleigh Catch** (catch 20 presents, dodge coal), **Frosty Pairs** (find 10 matching pairs), **Twinkle Tree** (repeat the light pattern for 6 rounds). None can be lost; a mistake just costs a little time.
+
+## Put it online for free (GitHub Pages, about 10 minutes)
+1. Make a free account at github.com, then click **New repository**. Name it `holiday-gift-games`, set it to **Public**, and create it.
+2. Click **uploading an existing file**, drag in everything from this folder (keep the `games` and `vendor` folders), and click **Commit changes**.
+3. Go to **Settings → Pages**. Under "Branch" pick `main` and `/ (root)`, then **Save**.
+4. After a minute your site is at `https://YOUR-USERNAME.github.io/holiday-gift-games/`.
+
+Other free options work too (Netlify, Cloudflare Pages): any host that serves plain files over https.
+
+## Add your family
+1. Open `maker.html` on your site (or double-click it on your computer).
+2. Paste your site's address in step 1.
+3. Add each person: name, game, gift card code, optional note.
+4. Click **Download gifts.js**, then upload it to your site, replacing the old `gifts.js` (on GitHub: **Add file → Upload files**, drop it in, commit).
+5. Click **Save backup** and keep that file private: it has the real codes.
+6. Use each person's **test** link to check it, then **Print cards**.
+
+If you change anyone later, download gifts.js again and re-upload it. Existing QR codes keep working.
+
+## How the codes stay hidden
+`gifts.js` holds only scrambled (AES-encrypted) data. The key is the random part of each link after `#`, which is printed only on that person's card and never sent to the web server. Someone browsing the site's files can't read the codes. A determined person holding their own card could peek at their own code without playing; nothing more.
+
+To remove the demos, empty `demos.js` (keep the line `window.DEMO_GIFTS = {};`).
