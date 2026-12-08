@@ -1,16 +1,16 @@
-// Candy Cane Lanes: swipe a curved line to spin an ornament ball around holiday obstacles.
-// The ball follows the shape of your swipe (scaled up to the lane). Get a strike on 3 lanes.
-// Like the other games it can't be lost: a miss just resets the lane.
+// Candy Cane Lanes: swirl your finger to wind up spin on an ornament ball, then flick it toward the pins.
+// Clockwise swirls curve it right, counter-clockwise left; more circles mean more curve. Curve around the
+// holiday obstacles and get a strike on 3 lanes. Like the other games it can't be lost: a miss resets the lane.
 (window.GAMES ||= {}).bowl = {
   title: "Candy Cane Lanes",
   icon: "🎳",
-  howTo: "Swipe a curved line up the screen to spin the ornament around the obstacles. Knock down all 10 pins for a strike on 3 lanes!",
+  howTo: "Swirl your finger in circles to spin the ornament (clockwise curves right, counter-clockwise curves left), then flick toward the pins to let it go. Curve around the obstacles and get a strike on 3 lanes!",
   start(container, done) {
     // Obstacles per lane, in a 360 × 600 world. Each lane has a center blocker, so a straight roll never works.
     const LANES = [
-      [{ x: 180, y: 345, r: 30, e: "🎄" }],
-      [{ x: 180, y: 340, r: 30, e: "🎄" }, { x: 108, y: 330, r: 24, e: "⛄" }],
-      [{ x: 180, y: 300, r: 28, e: "🎄" }, { x: 256, y: 385, r: 18, e: "🎁" }, { x: 104, y: 230, r: 17, e: "🎁" }],
+      [{ x: 180, y: 345, r: 22.5, e: "🎄" }],
+      [{ x: 180, y: 340, r: 22.5, e: "🎄" }, { x: 108, y: 330, r: 18, e: "⛄" }],
+      [{ x: 180, y: 300, r: 21, e: "🎄" }, { x: 256, y: 385, r: 13.5, e: "🎁" }, { x: 104, y: 230, r: 13, e: "🎁" }],
     ];
     const GOAL = LANES.length;
     const { stage, progress } = GameKit.frame(container, "🎳 Lane 1 / " + GOAL);
@@ -20,9 +20,12 @@
     const ctx = canvas.getContext("2d");
 
     const VW = 360, VH = 600, CX = 180, LANE_L = 30, LANE_R = 330, HALF = (LANE_R - LANE_L) / 2;
-    const START_Y = 540, HEAD_Y = 150, D = START_Y - HEAD_Y;
-    const BR = 13, PR = 8, SPEED = 440;
+    const START_Y = 540, HEAD_Y = 150;
+    const BR = 10, PR = 6, PIN_DX = 19.5, PIN_DY = 16.5, POCKET = 18, SPEED = 440;
+    const SPIN_PER_CIRCLE = 0.34; // ~3 circles for full spin
+    const K_MAX = 0.0048;         // how sharply full spin curves the ball (radians per unit rolled)
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
     let W = 0, H = 0, dpr = 1, scale = 1, ox = 0, oy = 0;
     function resize() {
@@ -36,34 +39,18 @@
     addEventListener("resize", resize);
 
     let level = 0, strikes = 0, throws = 0, mode = "aim", wait = 0, firstHit = false, running = true;
-    let ball, pins, pts = null, pid = null;
+    let ball, pins, swirl = null;
 
     function setupLane() {
       pins = [];
       for (let k = 0; k < 4; k++)
         for (let i = 0; i <= k; i++)
-          pins.push({ x: CX + (i - k / 2) * 26, y: HEAD_Y - k * 22, vx: 0, vy: 0, down: false, t: 0, a: 0 });
-      ball = { x: CX, y: START_Y, phi: 0, k: 0, rot: 0, gutter: false, stopped: false, gone: false };
-      mode = "aim"; firstHit = false;
+          pins.push({ x: CX + (i - k / 2) * PIN_DX, y: HEAD_Y - k * PIN_DY, vx: 0, vy: 0, down: false, t: 0, a: 0 });
+      ball = { x: CX, y: START_Y, phi: 0, k: 0, rot: 0, spin: 0, gutter: false, stopped: false, gone: false };
+      mode = "aim"; firstHit = false; swirl = null;
       label.textContent = "🎳 Lane " + (level + 1) + " / " + GOAL;
     }
 
-    // Turn a swipe into a curved shot: its overall direction aims, its bend sets the spin.
-    function shotFrom(p) {
-      if (!p || p.length < 2) return null;
-      const s = p[0], e = p[p.length - 1];
-      const cx = e.x - s.x, cy = e.y - s.y, L = Math.hypot(cx, cy);
-      if (L < 25 || cy > -L * 0.5) return null; // must point mostly up the lane
-      let d = 0; // signed bulge of the swipe away from its chord (+ = right)
-      for (const q of p) {
-        const c = (cx * (q.y - s.y) - cy * (q.x - s.x)) / L;
-        if (Math.abs(c) > Math.abs(d)) d = c;
-      }
-      const alpha = Math.atan2(cx, -cy) * 0.6; // gentle aim assist toward the pins
-      const theta = clamp(2 * Math.atan((2 * d) / L), -1.25, 1.25);
-      const len = Math.abs(theta) > 1e-3 ? (D * theta) / Math.sin(theta) : D;
-      return { phi: alpha + theta, k: (2 * theta) / len };
-    }
     function step(b, ds) {
       b.x += Math.sin(b.phi) * ds;
       b.y -= Math.cos(b.phi) * ds;
@@ -88,11 +75,11 @@
       const n = 5, ds = (SPEED * dt) / n;
       for (let i = 0; i < n && mode === "roll"; i++) {
         step(ball, ds);
-        ball.rot += (ds / BR) * (ball.k < 0 ? -1 : 1);
+        ball.rot += (ds / BR) * 0.4 + ball.spin * ds * 0.08;
         if (firstHit && Math.abs(ball.x - CX) > HALF + BR) { ball.gone = true; mode = "settle"; wait = 1.3; return; } // rolled off after hitting pins
         if (!ball.gutter && !firstHit && Math.abs(ball.x - CX) > HALF - BR * 0.4) {
           ball.gutter = true; ball.k = 0; ball.phi = 0;
-          ball.x = ball.x < CX ? LANE_L - 9 : LANE_R + 9;
+          ball.x = ball.x < CX ? LANE_L - 7 : LANE_R + 7;
           GameKit.toast(stage, "Gutter ball!");
         }
         if (!ball.gutter && hitsObstacle(ball)) {
@@ -107,7 +94,7 @@
             if (dist >= BR + PR) continue;
             if (!firstHit) {
               firstHit = true;
-              if (Math.abs(ball.x - CX) < 24) { strikeBurst(); break; } // hit the pocket: strike!
+              if (Math.abs(ball.x - CX) < POCKET) { strikeBurst(); break; } // hit the pocket: strike!
             }
             const nx = dx / dist, ny = dy / dist;
             p.x = ball.x + nx * (BR + PR); p.y = ball.y + ny * (BR + PR);
@@ -163,31 +150,52 @@
       }
     }
 
+    // ---------- controls: swirl to wind up spin, flick to release ----------
     function toWorld(e) {
       const r = canvas.getBoundingClientRect();
-      return { x: (e.clientX - r.left - ox) / scale, y: (e.clientY - r.top - oy) / scale };
+      return { x: (e.clientX - r.left - ox) / scale, y: (e.clientY - r.top - oy) / scale, t: performance.now() };
     }
     canvas.addEventListener("pointerdown", (e) => {
       if (mode !== "aim") return;
-      pid = e.pointerId;
-      canvas.setPointerCapture?.(pid);
-      pts = [toWorld(e)];
+      canvas.setPointerCapture?.(e.pointerId);
+      const p = toWorld(e);
+      swirl = { id: e.pointerId, pts: [p], anchor: p, heading: null, turn: 0 };
+      ball.spin = 0;
     });
     canvas.addEventListener("pointermove", (e) => {
-      if (!pts || e.pointerId !== pid) return;
-      const p = toWorld(e), l = pts[pts.length - 1];
-      if (Math.hypot(p.x - l.x, p.y - l.y) > 2) pts.push(p);
+      if (!swirl || e.pointerId !== swirl.id) return;
+      const p = toWorld(e);
+      swirl.pts.push(p);
+      if (swirl.pts.length > 60) swirl.pts.shift();
+      // Add up how much the finger's direction of travel turns: one full circle = 2π.
+      const dx = p.x - swirl.anchor.x, dy = p.y - swirl.anchor.y;
+      if (Math.hypot(dx, dy) < 5) return;
+      const h = Math.atan2(dy, dx);
+      if (swirl.heading != null) {
+        const d = wrap(h - swirl.heading);
+        if (Math.abs(d) < 1.3) { swirl.turn += d; ball.rot += d; } // skip sharp zig-zags
+      }
+      swirl.heading = h; swirl.anchor = p;
+      ball.spin = clamp((swirl.turn / (2 * Math.PI)) * SPIN_PER_CIRCLE, -1, 1); // + = clockwise
     });
     canvas.addEventListener("pointerup", (e) => {
-      if (!pts || e.pointerId !== pid) return;
-      const s = shotFrom(pts);
-      pts = null;
-      if (!s) return GameKit.toast(stage, "Swipe up toward the pins");
+      if (!swirl || e.pointerId !== swirl.id) return;
+      const pts = swirl.pts, end = toWorld(e);
+      swirl = null;
+      // The flick: where the finger was heading in its last ~90ms.
+      let from = pts[0];
+      for (let i = pts.length - 1; i >= 0; i--) { from = pts[i]; if (end.t - pts[i].t > 90) break; }
+      const fx = end.x - from.x, fy = end.y - from.y;
+      if (Math.hypot(fx, fy) < 12 || fy > -Math.hypot(fx, fy) * 0.34) {
+        ball.spin = 0;
+        return GameKit.toast(stage, "Flick up toward the pins to let go");
+      }
       throws++;
-      ball.phi = s.phi; ball.k = s.k;
+      ball.phi = clamp(Math.atan2(fx, -fy) * 0.55, -0.75, 0.75); // softened so a rough flick still aims well
+      ball.k = -ball.spin * K_MAX;
       mode = "roll";
     });
-    canvas.addEventListener("pointercancel", () => (pts = null));
+    canvas.addEventListener("pointercancel", () => { swirl = null; ball.spin = 0; });
 
     // ---------- drawing ----------
     function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
@@ -208,16 +216,16 @@
       for (let i = 0; i < 7; i++) { // lane arrows in red and green
         const x = LANE_L + 30 + i * 40, y = 455 - Math.abs(i - 3) * 10;
         ctx.fillStyle = i % 2 ? "#2f9e5b" : "#d8203a";
-        ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x - 5, y + 5); ctx.lineTo(x + 5, y + 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x - 4, y + 4); ctx.lineTo(x + 4, y + 4); ctx.closePath(); ctx.fill();
       }
       ctx.fillStyle = "rgba(110,165,205,.25)";
-      for (let k = 0; k < 4; k++) for (let i = 0; i <= k; i++) { circle(CX + (i - k / 2) * 26, HEAD_Y - k * 22, 3); ctx.fill(); }
+      for (let k = 0; k < 4; k++) for (let i = 0; i <= k; i++) { circle(CX + (i - k / 2) * PIN_DX, HEAD_Y - k * PIN_DY, 2.2); ctx.fill(); }
     }
     function drawObstacles() {
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       for (const o of LANES[level]) {
         ctx.fillStyle = "rgba(20,60,90,.18)";
-        ctx.beginPath(); ctx.ellipse(o.x + 3, o.y + o.r * 0.7, o.r * 0.95, o.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(o.x + 2, o.y + o.r * 0.7, o.r * 0.95, o.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
         ctx.font = o.r * 2.2 + "px serif";
         ctx.fillStyle = "#000"; // solid fill so the emoji isn't drawn faded in some browsers
         ctx.fillText(o.e, o.x, o.y);
@@ -229,29 +237,52 @@
         ctx.globalAlpha = Math.max(0.35, 1 - p.t * 0.5);
         ctx.translate(p.x, p.y); ctx.rotate(p.a);
         ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(0,0,0,.15)"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.ellipse(0, 0, PR * 0.65, PR + 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = "#d8203a"; ctx.lineWidth = 2.5;
-        for (const y of [-5, 0, 5]) { ctx.beginPath(); ctx.moveTo(-PR * 0.55, y - 2); ctx.lineTo(PR * 0.55, y + 2); ctx.stroke(); }
+        ctx.beginPath(); ctx.ellipse(0, 0, PR * 0.65, PR + 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = "#d8203a"; ctx.lineWidth = 2;
+        for (const y of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(-PR * 0.55, y - 1.5); ctx.lineTo(PR * 0.55, y + 1.5); ctx.stroke(); }
         ctx.restore();
         return;
       }
-      ctx.fillStyle = "rgba(20,60,90,.22)"; circle(p.x + 2, p.y + 3, PR); ctx.fill();
+      ctx.fillStyle = "rgba(20,60,90,.22)"; circle(p.x + 1.5, p.y + 2, PR); ctx.fill();
       ctx.fillStyle = "#fff"; circle(p.x, p.y, PR); ctx.fill();
-      ctx.strokeStyle = "#d8203a"; ctx.lineWidth = 2.5; circle(p.x, p.y, PR - 3); ctx.stroke();
-      ctx.fillStyle = "#d8203a"; circle(p.x, p.y, 1.8); ctx.fill();
+      ctx.strokeStyle = "#d8203a"; ctx.lineWidth = 2; circle(p.x, p.y, PR - 2.2); ctx.stroke();
+      ctx.fillStyle = "#d8203a"; circle(p.x, p.y, 1.4); ctx.fill();
     }
     function drawBall() {
       if (ball.gone) return;
       ctx.save(); ctx.translate(ball.x, ball.y);
-      ctx.fillStyle = "rgba(20,60,90,.25)"; circle(2, 3, BR); ctx.fill();
-      const g = ctx.createRadialGradient(-4, -5, 2, 0, 0, BR);
+      ctx.fillStyle = "rgba(20,60,90,.25)"; circle(1.5, 2, BR); ctx.fill();
+      const g = ctx.createRadialGradient(-3, -4, 1.5, 0, 0, BR);
       g.addColorStop(0, "#ff9a9a"); g.addColorStop(0.5, "#d8203a"); g.addColorStop(1, "#7d0e1e");
       ctx.fillStyle = g; circle(0, 0, BR); ctx.fill();
-      ctx.rotate(ball.rot); // the gold band spins so you can see the spin
-      ctx.strokeStyle = "#f4c542"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(0, 0, BR - 1.5, BR * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.rotate(ball.rot); // the gold band turns with your swirl and spins as it rolls
+      ctx.strokeStyle = "#f4c542"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 0, BR - 1.2, BR * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = "rgba(255,255,255,.75)"; circle(ball.x - 4, ball.y - 5, 2.6); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.75)"; circle(ball.x - 3, ball.y - 4, 2); ctx.fill();
+    }
+    // Spin meter: a gold ring around the ball that fills as you swirl, with an arrowhead showing the direction.
+    function drawSpinMeter() {
+      const s = ball.spin;
+      if (mode !== "aim" || !s) return;
+      const R = BR + 8, a0 = -Math.PI / 2, a1 = a0 + s * Math.PI * 2;
+      ctx.strokeStyle = "rgba(29,79,117,.18)"; ctx.lineWidth = 5;
+      circle(ball.x, ball.y, R); ctx.stroke();
+      ctx.strokeStyle = Math.abs(s) >= 1 ? "#e0a800" : "#f4c542"; ctx.lineWidth = 5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, R, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
+      const tx = ball.x + Math.cos(a1) * R, ty = ball.y + Math.sin(a1) * R, dir = Math.sign(s);
+      const ux = -Math.sin(a1) * dir, uy = Math.cos(a1) * dir; // direction of travel around the ring
+      ctx.fillStyle = "#e0a800";
+      ctx.beginPath();
+      ctx.moveTo(tx + ux * 7, ty + uy * 7);
+      ctx.lineTo(tx - uy * 6, ty + ux * 6);
+      ctx.lineTo(tx + uy * 6, ty - ux * 6);
+      ctx.closePath(); ctx.fill();
+    }
+    function hint(text) {
+      ctx.fillStyle = "#1d4f75"; ctx.font = "600 15px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(text, CX, 578, 340);
     }
     function tick(now) {
       if (!running) return;
@@ -269,9 +300,13 @@
       for (const p of pins) if (p.down) drawPin(p);
       for (const p of pins) if (!p.down) drawPin(p);
       drawBall();
-      if (mode === "aim" && !pts && throws < 2) {
-        ctx.fillStyle = "#1d4f75"; ctx.font = "600 15px system-ui, sans-serif"; ctx.textAlign = "center";
-        ctx.fillText(throws ? "Tip: a bigger bend makes a wider curve" :"👆 Swipe a curve up the lane to spin the ball", CX, 578, 340);
+      drawSpinMeter();
+      if (mode === "aim") {
+        if (swirl) {
+          const pct = Math.round(Math.abs(ball.spin) * 100);
+          hint(pct ? `Spin ${pct}% ${ball.spin > 0 ? "↻ curves right" : "↺ curves left"} · flick to let go` : "🌀 Swirl in circles to add spin");
+        } else if (throws === 0) hint("🌀 Swirl your finger to spin, then flick toward the pins");
+        else if (throws < 3) hint("↻ swirl curves right · ↺ swirl curves left");
       }
       requestAnimationFrame(tick);
     }
