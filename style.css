@@ -38,6 +38,8 @@ p { margin: 0; font-size: 18px; line-height: 1.45; max-width: 26em; }
 .arcade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 360px; margin: 6px 0 14px; }
 .arcade button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 16px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25); font-weight: 700; font-size: 15px; text-align: center; }
 .arcade button span { font-size: 34px; }
+.arcade button small { font-weight: 600; font-size: 13px; color: var(--gold); }
+.arcade button.just { border-color: var(--gold); }
 .arcade button:active { transform: scale(.96); background: rgba(244,197,66,.2); }
 .lineup i { font-style: normal; opacity: .6; }
 

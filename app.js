@@ -80,6 +80,20 @@
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch {} },
   };
+  // Plays a game and records the fastest finish per game on this device ("best:<game>", in ms).
+  // Calls back with (ms, isNewBest).
+  function play(key, then) {
+    app.innerHTML = "";
+    const t0 = performance.now();
+    window.GAMES[key].start(app, () => {
+      const ms = Math.round(performance.now() - t0), prev = +store.get("best:" + key) || 0;
+      const isBest = !prev || ms < prev;
+      if (isBest) store.set("best:" + key, ms);
+      then(ms, isBest && !!prev);
+    });
+  }
+  const fmt = (ms) => { const t = ms / 1000, m = Math.floor(t / 60); return m ? m + ":" + (t % 60).toFixed(1).padStart(4, "0") : t.toFixed(1) + "s"; };
+
   const lineup = (games, at) => `<p class="lineup">${games.map((k, i) =>
     `<span class="${i < at ? "won" : i === at ? "now" : ""}">${window.GAMES[k].icon}</span>`).join("<i>→</i>")}</p>`;
 
@@ -98,8 +112,7 @@
       <p><b>${many ? `${at + 1}. ` : ""}${esc(game.title)}</b><br>${esc(game.howTo)}</p>
       <button class="btn">${justWon ? "Next game!" : "Let's play!"}</button>`);
     s.querySelector("button").onclick = () => {
-      app.innerHTML = "";
-      game.start(app, () => {
+      play(games[at], () => {
         if (at + 1 < games.length) {
           store.set("stage:" + run.id, at + 1);
           intro(run, at + 1, true);
@@ -131,18 +144,23 @@
   }
 
   // Free play once the gift is unlocked: pick any game, then come back here (or to the code).
+  // `played` = { key, ms, isBest } for the game just finished, if any.
   function arcade(gift, played) {
-    const s = show(`<p class="big">🎮</p><h1>${played ? "Nice! Play another?" : "Pick a game"}</h1>
-      <p>Just for fun, your gift is already unlocked.</p>
+    const best = (k) => +store.get("best:" + k) || 0;
+    const result = played
+      ? `<p>${played.isBest ? "🏆 New best time!" : "Your time:"} <b>${fmt(played.ms)}</b> in ${esc(window.GAMES[played.key].title)}</p>`
+      : `<p>Just for fun, your gift is already unlocked. Beat your best times!</p>`;
+    const s = show(`<p class="big">🎮</p><h1>${played ? "Nice! Play another?" : "Pick a game"}</h1>${result}
       <div class="arcade">${Object.entries(window.GAMES).map(([k, g]) =>
-        `<button data-g="${k}"><span>${g.icon}</span>${esc(g.title)}</button>`).join("")}</div>
+        `<button data-g="${k}" class="${played?.key === k ? "just" : ""}"><span>${g.icon}</span>${esc(g.title)}
+          <small>${best(k) ? "🏆 " + fmt(best(k)) : "No time yet"}</small></button>`).join("")}</div>
       <button class="btn gold" data-a="code">Back to my gift</button>`);
     s.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => {
       const g = window.GAMES[b.dataset.g];
       const i = show(`<p class="big">${g.icon}</p><h1>${esc(g.title)}</h1><p>${esc(g.howTo)}</p>
         <div class="row"><button class="btn" data-a="go">Let's play!</button><button class="btn ghost" data-a="back">Back</button></div>`);
       i.querySelector('[data-a="back"]').onclick = () => arcade(gift);
-      i.querySelector('[data-a="go"]').onclick = () => { app.innerHTML = ""; g.start(app, () => arcade(gift, true)); };
+      i.querySelector('[data-a="go"]').onclick = () => play(b.dataset.g, (ms, isBest) => arcade(gift, { key: b.dataset.g, ms, isBest }));
     }));
     s.querySelector('[data-a="code"]').onclick = () => reveal(gift, false);
   }
