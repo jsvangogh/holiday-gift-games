@@ -20,7 +20,8 @@
     const VW = 360, VH = 600, CX = 180, LANE_L = 30, LANE_R = 330;
     const BALL_SCREEN_Y = 470;              // where the ball sits on screen while the lane scrolls
     const BR = 10, PR = 6, PIN_DX = 19.5, PIN_DY = 16.5, POCKET = 20;
-    const SPEED = 220;                      // forward speed, units/s
+    const SPEED = 220;                      // starting forward speed, units/s
+    const BOOST_MAX = 2, BOOST_TIME = 7;    // speeds up to 2x over 7s without hitting anything (resets on a bonk)
     const VX_MAX = 210;                     // sideways speed at full curl
     const SPIN_GAIN = 0.13;                 // curl added per radian of swirl (~one circle ≈ 80% curl)
     const SPIN_DECAY = 0.9;                 // how quickly the curl fades, per second
@@ -85,7 +86,7 @@
       firstHit = false;
     }
     function placeBall(d) {
-      ball = { x: CX, d, vx: 0, kick: 0, spin: 0, rot: 0, slow: 1, ghost: 0, gone: false, gutter: 0 };
+      ball = { x: CX, d, vx: 0, kick: 0, spin: 0, rot: 0, slow: 1, boost: 1, ghost: 0, gone: false, gutter: 0 };
       lastBonk = null; mode = "ready";
     }
     function setupLane(fromStart) {
@@ -118,9 +119,10 @@
       ball.spin *= Math.exp(-SPIN_DECAY * dt);
       ball.slow = Math.min(1, ball.slow + dt * 0.9);                       // recover speed after a bonk
       ball.ghost = Math.max(0, ball.ghost - dt);
+      ball.boost = Math.min(BOOST_MAX, ball.boost + ((BOOST_MAX - 1) / BOOST_TIME) * dt);
       ball.vx += (ball.spin * VX_MAX - ball.vx) * Math.min(1, dt * 5);
       ball.kick *= Math.exp(-KICK_DECAY * dt);
-      const n = 4, fwd = (SPEED * ball.slow * dt) / n, side = ((ball.vx + ball.kick) * dt) / n;
+      const n = 4, fwd = (SPEED * ball.boost * ball.slow * dt) / n, side = ((ball.vx + ball.kick) * dt) / n;
       for (let i = 0; i < n && mode === "roll"; i++) {
         ball.d += fwd; ball.x += side;
         ball.rot += fwd / BR * 0.5 + ball.spin * 0.25;
@@ -136,7 +138,7 @@
           const R = o.r + BR, side = Math.sign(dx) || (Math.random() < 0.5 ? -1 : 1);
           ball.x = x + (dx / dist) * R; ball.d = o.d - (dy / dist) * R;
           ball.kick = side * KICK; ball.vx = side * BONK_SPIN * VX_MAX; ball.spin = side * BONK_SPIN;
-          ball.slow = 0.35; ball.ghost = 0.45;
+          ball.slow = 0.35; ball.ghost = 0.45; ball.boost = 1;
           if (lastBonk !== o) { GameKit.toast(stage, "Bonk!"); navigator.vibrate?.(70); }
           lastBonk = o;
         }
@@ -148,7 +150,7 @@
             firstHit = true;
             if (Math.abs(ball.x - CX) < POCKET) { strikeBurst(); break; } // hit the pocket: strike!
           }
-          const nx = dx / dist, ny = dy / dist, bvx = ball.vx, bvy = -SPEED;
+          const nx = dx / dist, ny = dy / dist, bvx = ball.vx, bvy = -SPEED * ball.boost;
           p.x = ball.x + nx * (BR + PR); p.y = -ball.d + ny * (BR + PR);
           const push = Math.max(140, bvx * nx + bvy * ny) * 1.1;
           p.vx = nx * push + bvx * 0.15; p.vy = ny * push + bvy * 0.15;
@@ -313,6 +315,11 @@
       ctx.save(); ctx.translate(ball.x, y);
       if (ball.gutter) ctx.scale(0.75, 0.75); // sunk down into the gutter
       ctx.fillStyle = "rgba(20,60,90,.25)"; circle(1.5, 2, BR); ctx.fill();
+      if (ball.boost > 1.15 && mode === "roll") {     // speed streaks that grow as the ball speeds up
+        const k = (ball.boost - 1) / (BOOST_MAX - 1);
+        ctx.strokeStyle = "rgba(244,197,66," + (0.25 + 0.5 * k) + ")"; ctx.lineWidth = 2; ctx.lineCap = "round";
+        for (const sx of [-6, 0, 6]) { ctx.beginPath(); ctx.moveTo(sx, BR + 3); ctx.lineTo(sx, BR + 3 + 30 * k - Math.abs(sx)); ctx.stroke(); }
+      }
       const g = ctx.createRadialGradient(-3, -4, 1.5, 0, 0, BR);
       g.addColorStop(0, "#ff9a9a"); g.addColorStop(0.5, "#d8203a"); g.addColorStop(1, "#7d0e1e");
       ctx.fillStyle = g; circle(0, 0, BR); ctx.fill();
