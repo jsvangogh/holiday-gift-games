@@ -145,7 +145,7 @@
       const arrow = wind < 0 ? "←" : "→";
       ctx.textAlign = "center";
       ctx.fillText(wind ? "💨 " + arrow + " " + Math.abs(wind) + " mph" : "💨 calm", 64, 23);
-      ctx.fillText(YARDS[made] + " yards", VW - 56, 23);
+      ctx.fillText(YARDS[Math.min(made, GOAL - 1)] + " yards", VW - 56, 23);
     }
     function drawAim() {
       const dx = Math.sin(angle), dy = -Math.cos(angle);
