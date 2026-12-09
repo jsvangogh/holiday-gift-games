@@ -1,12 +1,13 @@
 // Candy Cane Lanes: a long bowling lane that scrolls as the ornament ball rolls up it. Swirl your finger to
 // curl the ball: clockwise curls right, counter-clockwise curls left, and the curl fades when you stop.
 // Dodge the trees, snowmen, presents and sliding sleds, then line up with the pins for a strike. 3 lanes.
-// Like the other games it can't be lost: hitting something just slows you down, and missing the strike
-// replays only the final stretch.
+// Hitting something knocks you hard toward the sides, and rolling off the edge drops you in the gutter.
+// Like the other games it can't be lost: a gutter ball restarts you from the last checkpoint (the start,
+// the ⭐ halfway line, or the final stretch), and missing the strike replays only the final stretch.
 (window.GAMES ||= {}).bowl = {
   title: "Candy Cane Lanes",
   icon: "🎳",
-  howTo: "Tap to roll the ornament up a long lane. Swirl your finger to curl it: clockwise curls right, counter-clockwise curls left. Dodge the obstacles and line up with the pins for a strike on 3 lanes!",
+  howTo: "Tap to roll the ornament up a long lane. Swirl your finger to curl it: clockwise curls right, counter-clockwise curls left. Dodge the obstacles (they knock you hard!), stay out of the gutters and line up with the pins for a strike on 3 lanes!",
   start(container, done) {
     const GOAL = 3;
     const { stage, progress } = GameKit.frame(container, "🎳 Lane 1 / " + GOAL);
@@ -24,6 +25,9 @@
     const SPIN_GAIN = 0.13;                 // curl added per radian of swirl (~one circle ≈ 80% curl)
     const SPIN_DECAY = 0.9;                 // how quickly the curl fades, per second
     const FINAL = 520;                      // obstacle-free run-up before the pins (also the retry point)
+    const GUTTER = 16;                      // gutter width on each side of the lane
+    const KICK = 220, KICK_DECAY = 3.5;     // sideways shove from bonking an obstacle (fades quickly)
+    const BONK_SPIN = 0.3;                  // ...plus curl toward the same side, which you swirl to undo
     const LANES = [
       { len: 2000, gap: 260, per: [1, 1], movers: 0 },
       { len: 2600, gap: 230, per: [1, 2], movers: 2 },
@@ -47,7 +51,7 @@
         for (let tries = 0, placed = 0; placed < n && tries < 40; tries++) {
           const r = 15 + rand() * 5, x = LANE_L + r + 4 + rand() * (LANE_R - LANE_L - 2 * r - 8);
           if (Math.abs(x - gapX) < 48 + r) continue;                                   // keep the gap clear
-          if (obs.some((o) => o.d === d && Math.abs(o.x - x) < o.r + r + 2 * BR + 8)) continue; // room for the ball between
+          if (obs.some((o) => o.d === d && Math.abs(o.x - x) < o.r + r + 2 * BR + 30)) continue; // plenty of room for the ball between
           obs.push({ d, x, r, e: SCENERY[Math.floor(rand() * SCENERY.length)] });
           placed++;
         }
@@ -71,7 +75,7 @@
     addEventListener("resize", resize);
 
     let level = 0, strikes = 0, rolls = 0, mode = "ready", wait = 0, clock = 0, running = true;
-    let lane, obstacles, ball, pins, firstHit = false, swirl = null, lastBonk = null;
+    let lane, obstacles, ball, pins, firstHit = false, swirl = null, lastBonk = null, half = 0;
 
     function resetPins() {
       pins = [];
@@ -81,16 +85,20 @@
       firstHit = false;
     }
     function placeBall(d) {
-      ball = { x: CX, d, vx: 0, spin: 0, rot: 0, slow: 1, ghost: 0, gone: false };
+      ball = { x: CX, d, vx: 0, kick: 0, spin: 0, rot: 0, slow: 1, ghost: 0, gone: false, gutter: 0 };
       lastBonk = null; mode = "ready";
     }
     function setupLane(fromStart) {
       lane = LANES[level];
       obstacles = buildLane(level);
+      // halfway checkpoint: midway between two rows with no sled, so the ball restarts in clear space
+      const rowsToHalf = Math.max(0, Math.round((lane.len / 2 - 380) / lane.gap / 2)) * 2;
+      half = 380 + rowsToHalf * lane.gap + lane.gap / 2;
       resetPins();
       placeBall(fromStart ? 0 : lane.len - FINAL);
       label.textContent = "🎳 Lane " + (level + 1) + " / " + GOAL;
     }
+    const checkpoint = (d) => (d >= lane.len - FINAL ? lane.len - FINAL : d >= half ? half : 0);
     const obsX = (o) => (o.move ? CX + o.move.amp * Math.sin(clock * o.move.sp + o.move.ph) : o.x);
 
     function knock(p) {
@@ -111,26 +119,24 @@
       ball.slow = Math.min(1, ball.slow + dt * 0.9);                       // recover speed after a bonk
       ball.ghost = Math.max(0, ball.ghost - dt);
       ball.vx += (ball.spin * VX_MAX - ball.vx) * Math.min(1, dt * 5);
-      const n = 4, fwd = (SPEED * ball.slow * dt) / n, side = (ball.vx * dt) / n;
+      ball.kick *= Math.exp(-KICK_DECAY * dt);
+      const n = 4, fwd = (SPEED * ball.slow * dt) / n, side = ((ball.vx + ball.kick) * dt) / n;
       for (let i = 0; i < n && mode === "roll"; i++) {
         ball.d += fwd; ball.x += side;
         ball.rot += fwd / BR * 0.5 + ball.spin * 0.25;
-        // candy cane bumpers along the edges
-        if (ball.x < LANE_L + BR) { ball.x = LANE_L + BR; ball.vx = Math.abs(ball.vx) * 0.5; ball.spin = Math.abs(ball.spin) * 0.3; }
-        if (ball.x > LANE_R - BR) { ball.x = LANE_R - BR; ball.vx = -Math.abs(ball.vx) * 0.5; ball.spin = -Math.abs(ball.spin) * 0.3; }
+        // roll more than halfway off the edge and the ball drops into the gutter
+        if (!firstHit && (ball.x < LANE_L || ball.x > LANE_R)) { gutterBall(ball.x < LANE_L ? -1 : 1); return; }
+        ball.x = clamp(ball.x, LANE_L - GUTTER, LANE_R + GUTTER);
         for (const o of obstacles) {
           if (ball.ghost > 0 || Math.abs(o.d - ball.d) > 40) continue; // blinking after a bonk: can't bonk again yet
           const x = obsX(o), dx = ball.x - x, dy = o.d - ball.d, dist = Math.hypot(dx, dy) || 1;
           if (dist >= o.r + BR) continue;
-          // push the ball out, knock it sideways and slow it down: costs a little time, never a dead end.
-          // Always knock it toward the open side, so it can't get wedged against a bumper.
-          const R = o.r + BR;
-          let side = Math.sign(dx) || (Math.random() < 0.5 ? -1 : 1);
-          if (side < 0 && x - o.r - LANE_L < 2 * BR + 4) side = 1;
-          if (side > 0 && LANE_R - x - o.r < 2 * BR + 4) side = -1;
-          if (side === Math.sign(dx)) { ball.x = x + (dx / dist) * R; ball.d = o.d - (dy / dist) * R; }
-          else ball.d = o.d - Math.sqrt(Math.max(0, R * R - dx * dx)) - 1; // back off, then slide round the open side
-          ball.vx = side * 150; ball.spin = side * 0.25; ball.slow = 0.25; ball.ghost = 0.5;
+          // push the ball out, slow it down and knock it hard toward the side it hit on. It keeps curling
+          // that way too, so you have to swirl the other way fast or it ends up in the gutter.
+          const R = o.r + BR, side = Math.sign(dx) || (Math.random() < 0.5 ? -1 : 1);
+          ball.x = x + (dx / dist) * R; ball.d = o.d - (dy / dist) * R;
+          ball.kick = side * KICK; ball.vx = side * BONK_SPIN * VX_MAX; ball.spin = side * BONK_SPIN;
+          ball.slow = 0.35; ball.ghost = 0.45;
           if (lastBonk !== o) { GameKit.toast(stage, "Bonk!"); navigator.vibrate?.(70); }
           lastBonk = o;
         }
@@ -150,6 +156,16 @@
         }
         if (ball.d > lane.len + 4 * PIN_DY + 60) { ball.gone = true; mode = "settle"; wait = 1.2; }
       }
+    }
+
+    function gutterBall(side) {
+      mode = "gutter"; ball.gutter = side; ball.x = side < 0 ? LANE_L - GUTTER / 2 : LANE_R + GUTTER / 2;
+      ball.spin = ball.vx = ball.kick = 0; ball.ghost = 0; wait = 1.4; swirl = null;
+      GameKit.toast(stage, "Gutter ball! 😬"); navigator.vibrate?.([60, 40, 60]);
+    }
+    function afterGutter() {
+      const d = checkpoint(ball.d);
+      resetPins(); placeBall(d);
     }
 
     function movePins(dt) {
@@ -239,14 +255,23 @@
       ctx.fillStyle = "#d8203a"; ctx.fillRect(LANE_L, 30, LANE_R - LANE_L, 3);
       const pitY = -(lane.len + 4 * PIN_DY + 30);
       if (pitY > top) { ctx.fillStyle = "#0c2b40"; ctx.fillRect(LANE_L - 18, top, LANE_R - LANE_L + 36, pitY - top); }
-      // candy cane bumpers
-      for (const x of [LANE_L - 12, LANE_R]) {
-        ctx.fillStyle = "#fff"; ctx.fillRect(x, Math.max(top, pitY), 12, bottom - Math.max(top, pitY));
+      // gutters: dark troughs along both edges, with a thin candy-cane rail on the outside
+      for (const x of [LANE_L - GUTTER, LANE_R]) {
+        const g = ctx.createLinearGradient(x, 0, x + GUTTER, 0);
+        g.addColorStop(0, "#5d7f99"); g.addColorStop(0.5, "#8fb0c8"); g.addColorStop(1, "#5d7f99");
+        ctx.fillStyle = g; ctx.fillRect(x, Math.max(top, pitY), GUTTER, bottom - Math.max(top, pitY));
+      }
+      for (const x of [LANE_L - GUTTER - 4, LANE_R + GUTTER]) {
+        ctx.fillStyle = "#fff"; ctx.fillRect(x, top, 4, bottom - top);
         ctx.fillStyle = "#d8203a";
-        for (let y = Math.floor(top / 24) * 24; y < bottom; y += 24) {
-          if (y + 12 < pitY) continue;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 12, y - 8); ctx.lineTo(x + 12, y + 2); ctx.lineTo(x, y + 10); ctx.closePath(); ctx.fill();
-        }
+        for (let y = Math.floor(top / 16) * 16; y < bottom; y += 16) ctx.fillRect(x, y, 4, 7);
+      }
+      // the ⭐ halfway checkpoint line
+      if (-half > top && -half < bottom) {
+        ctx.strokeStyle = "#e0a800"; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.moveTo(LANE_L, -half); ctx.lineTo(LANE_R, -half); ctx.stroke(); ctx.setLineDash([]);
+        ctx.font = "14px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
+        ctx.fillText("⭐", CX, -half);
       }
       ctx.fillStyle = "rgba(110,165,205,.25)";
       for (let k = 0; k < 4; k++) for (let i = 0; i <= k; i++) { circle(CX + (i - k / 2) * PIN_DX, -(lane.len + k * PIN_DY), 2.2); ctx.fill(); }
@@ -286,6 +311,7 @@
       const y = -ball.d;
       ctx.globalAlpha = ball.ghost > 0 && Math.floor(clock * 16) % 2 ? 0.35 : 1; // blink after a bonk
       ctx.save(); ctx.translate(ball.x, y);
+      if (ball.gutter) ctx.scale(0.75, 0.75); // sunk down into the gutter
       ctx.fillStyle = "rgba(20,60,90,.25)"; circle(1.5, 2, BR); ctx.fill();
       const g = ctx.createRadialGradient(-3, -4, 1.5, 0, 0, BR);
       g.addColorStop(0, "#ff9a9a"); g.addColorStop(0.5, "#d8203a"); g.addColorStop(1, "#7d0e1e");
@@ -306,7 +332,7 @@
       }
     }
     function drawProgressMeter() {
-      const x = VW - 12, top = 70, h = 380, k = clamp(ball.d / lane.len, 0, 1);
+      const x = VW - 5, top = 70, h = 380, k = clamp(ball.d / lane.len, 0, 1);
       ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(x - 2, top, 4, h);
       ctx.fillStyle = "#f4c542"; ctx.fillRect(x - 2, top + h * (1 - k), 4, h * k);
       ctx.font = "14px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
@@ -326,6 +352,10 @@
       if (mode === "roll") rollBall(dt);
       movePins(dt);
       if (mode === "settle") { wait -= dt; if (wait <= 0) score(); }
+      if (mode === "gutter") {
+        ball.d += SPEED * 1.3 * dt; ball.rot += dt * 8; wait -= dt;
+        if (wait <= 0) afterGutter();
+      }
 
       // camera: follow the ball, but stop scrolling once the pins are near the top of the screen
       const camD = Math.min(ball.d, lane.len + 4 * PIN_DY - BALL_SCREEN_Y + 70);
@@ -340,7 +370,7 @@
       drawBall();
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy); // screen-fixed overlays
       drawProgressMeter();
-      if (mode === "ready") hint(ball.d > 0 ? "👆 Tap to roll the last stretch" : rolls ? "👆 Tap to roll" : "👆 Tap to roll, then swirl to curl");
+      if (mode === "ready") hint(ball.d >= lane.len - FINAL ? "👆 Tap to roll the last stretch" : ball.d > 0 ? "👆 Tap to roll from the ⭐ checkpoint" : rolls ? "👆 Tap to roll" : "👆 Tap to roll, then swirl to curl");
       else if (mode === "roll" && level === 0 && ball.d < 500 && ball.d > 0) hint("↻ swirl curls right · ↺ swirl curls left");
       requestAnimationFrame(tick);
     }
