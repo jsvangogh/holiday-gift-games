@@ -65,7 +65,9 @@
     const run = { gift, games, id };
     if (store.get("won:" + id)) {
       const s = show(`<p class="big">⭐</p><h1>Welcome back, ${esc(gift.name)}!</h1><p>You already won this one.</p>
-        <div class="row"><button class="btn gold" data-a="code">Show my gift</button><button class="btn ghost" data-a="play">Play again</button></div>`);
+        <div class="row"><button class="btn gold" data-a="code">Show my gift</button><button class="btn ghost" data-a="play">Play again</button></div>
+        <button class="btn ghost" data-a="more">🎮 Play more games</button>`);
+      s.querySelector('[data-a="more"]').onclick = () => arcade(gift);
       s.querySelector('[data-a="code"]').onclick = () => reveal(gift, false);
       s.querySelector('[data-a="play"]').onclick = () => intro(run, 0);
       return;
@@ -118,12 +120,31 @@
         <button class="btn gold" data-a="copy">Copy code</button>
         <a class="btn" href="https://www.amazon.com/gc/redeem" target="_blank" rel="noopener noreferrer">Redeem on Amazon</a>
       </div>
-      <p class="muted">Tip: tap "Redeem on Amazon", sign in, then paste the code.</p>`);
+      <p class="muted">Tip: tap "Redeem on Amazon", sign in, then paste the code.</p>
+      <button class="btn ghost" data-a="more">🎮 Play more games</button>`);
+    s.querySelector('[data-a="more"]').onclick = () => arcade(gift);
     s.querySelector('[data-a="copy"]').onclick = async (e) => {
       try { await navigator.clipboard.writeText(gift.code); e.target.textContent = "Copied! ✓"; }
       catch { e.target.textContent = "Press & hold the code to copy"; }
     };
     if (celebrate) confetti();
+  }
+
+  // Free play once the gift is unlocked: pick any game, then come back here (or to the code).
+  function arcade(gift, played) {
+    const s = show(`<p class="big">🎮</p><h1>${played ? "Nice! Play another?" : "Pick a game"}</h1>
+      <p>Just for fun, your gift is already unlocked.</p>
+      <div class="arcade">${Object.entries(window.GAMES).map(([k, g]) =>
+        `<button data-g="${k}"><span>${g.icon}</span>${esc(g.title)}</button>`).join("")}</div>
+      <button class="btn gold" data-a="code">Back to my gift</button>`);
+    s.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => {
+      const g = window.GAMES[b.dataset.g];
+      const i = show(`<p class="big">${g.icon}</p><h1>${esc(g.title)}</h1><p>${esc(g.howTo)}</p>
+        <div class="row"><button class="btn" data-a="go">Let's play!</button><button class="btn ghost" data-a="back">Back</button></div>`);
+      i.querySelector('[data-a="back"]').onclick = () => arcade(gift);
+      i.querySelector('[data-a="go"]').onclick = () => { app.innerHTML = ""; g.start(app, () => arcade(gift, true)); };
+    }));
+    s.querySelector('[data-a="code"]').onclick = () => reveal(gift, false);
   }
 
   function confetti() {

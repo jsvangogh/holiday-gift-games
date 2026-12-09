@@ -35,6 +35,10 @@ p { margin: 0; font-size: 18px; line-height: 1.45; max-width: 26em; }
 .lineup span.won { opacity: .5; }
 .lineup span.won::after { content: "✓"; position: absolute; right: -2px; bottom: -2px; font-size: 14px; font-weight: 800; background: #36c26a; color: #fff; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
 .lineup span.now { box-shadow: 0 0 0 3px var(--gold); background: rgba(244,197,66,.18); }
+.arcade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 360px; margin: 6px 0 14px; }
+.arcade button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 16px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25); font-weight: 700; font-size: 15px; text-align: center; }
+.arcade button span { font-size: 34px; }
+.arcade button:active { transform: scale(.96); background: rgba(244,197,66,.2); }
 .lineup i { font-style: normal; opacity: .6; }
 
 .btn {
