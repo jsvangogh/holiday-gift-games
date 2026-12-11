@@ -161,20 +161,10 @@
     return n + "×" + n + (n <= 41 ? " · easy" : n <= 49 ? " · fine" : " · dense: shorten the note");
   }
 
-  // A playful line for each card, picked from the name so it stays the same between prints.
-  function cardLine(name, n) {
-    const lines = n > 1 ? [
-      `Santa's sleigh is stuck! Win ${n} holiday games to get your gift delivered.`,
-      `Only ${n} games stand between you and your gift. Ready, set, ho-ho-GO!`,
-      `The elves hid your gift behind ${n} games. Show them who's boss!`,
-    ] : [
-      "Santa hid a surprise in here. Win the game to unwrap it!",
-      "The elves locked your gift inside a game. Think you can crack it?",
-      "Rudolph bet you can't win this game. Prove him wrong!",
-    ];
-    let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-    return lines[h % lines.length];
-  }
+  // The playful Santa line on each card.
+  const cardLine = (name, n) => n > 1
+    ? `Santa's sleigh is stuck! Win ${n} holiday games to get your gift delivered.`
+    : "Santa hid a surprise in here. Win the game to unwrap it!";
 
   function render() {
     $("list").innerHTML = people.length ? people.map((p, i) => `<tr>
