@@ -35,37 +35,30 @@
     .picker button.on { border-color: var(--pine); background: #e6f2ec; }
     .picker button b { position: absolute; top: -9px; right: -7px; background: var(--berry); color: #fff; border-radius: 999px; min-width: 20px; height: 20px; font-size: 12px; display: grid; place-items: center; }
 
-    /* Printable cards: candy-cane border, bow on top, snowy pine background */
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 30px 18px; margin-top: 30px; }
+    /* Printable cards: candy-cane border, snowy pine background */
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; margin-top: 18px; }
     .gift-card {
-      position: relative; padding: 9px; border-radius: 20px; break-inside: avoid; margin-top: 14px;
+      position: relative; padding: 9px; border-radius: 20px; break-inside: avoid;
       background: repeating-linear-gradient(45deg, #c8243b 0 11px, #fff 11px 22px);
       box-shadow: 0 4px 14px rgba(0,0,0,.12); -webkit-print-color-adjust: exact; print-color-adjust: exact;
     }
     .gift-card .inner {
-      position: relative; border-radius: 13px; padding: 30px 16px 14px; text-align: center; color: #fff; overflow: hidden;
+      position: relative; border-radius: 13px; padding: 22px 16px 20px; text-align: center; color: #fff; overflow: hidden;
       background:
         radial-gradient(circle, rgba(255,255,255,.22) 0 1.6px, transparent 2.4px) 0 0 / 34px 34px,
         radial-gradient(circle, rgba(255,255,255,.14) 0 1.2px, transparent 2px) 17px 17px / 34px 34px,
         linear-gradient(165deg, #1d7556, #0f3d2e 75%);
     }
-    .gift-card .bow { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); font-size: 46px; line-height: 1; z-index: 1; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
-    .gift-card .corner { position: absolute; font-size: 22px; line-height: 1; }
-    .gift-card .tl { top: 8px; left: 10px; } .gift-card .tr { top: 8px; right: 10px; }
     .gift-card .kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
     .gift-card h3 { margin: 0 0 6px; font: 700 36px/1.05 "Mountains of Christmas", Georgia, serif; text-shadow: 0 2px 0 rgba(0,0,0,.25); word-break: break-word; }
-    .gift-card .line { margin: 0 auto 10px; max-width: 250px; font-size: 14.5px; line-height: 1.35; }
-    .gift-card .games { display: flex; justify-content: center; gap: 6px; margin: 0 0 12px; font-size: 20px; }
-    .gift-card .games span { background: rgba(255,255,255,.14); border-radius: 50%; width: 34px; height: 34px; display: grid; place-items: center; }
+    .gift-card .line { margin: 0 auto 14px; max-width: 250px; font-size: 14.5px; line-height: 1.35; }
     .gift-card .qr { background: #fff; border-radius: 12px; padding: 14px; display: inline-block; box-shadow: 0 0 0 4px var(--gold); }
     .gift-card .qr svg, .gift-card .qr img { display: block; width: 168px; height: 168px; }
-    .gift-card small { display: block; margin-top: 12px; font-size: 13px; font-weight: 600; }
-    .gift-card .tiny { margin: 6px 0 0; font-size: 11px; opacity: .75; font-style: italic; }
     @media print {
       body { background: #fff; }
       .no-print { display: none !important; }
       .wrap { padding: 0; max-width: none; }
-      .cards { grid-template-columns: 1fr 1fr; gap: 16mm 10mm; margin-top: 10mm; }
+      .cards { grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 0; }
       .gift-card { box-shadow: none; }
     }
   </style>
@@ -171,13 +164,13 @@
   // A playful line for each card, picked from the name so it stays the same between prints.
   function cardLine(name, n) {
     const lines = n > 1 ? [
-      `Santa's sleigh is stuck! Win ${n} holiday games to get your gift delivered. 🛷`,
-      `Only ${n} games stand between you and your gift. Ready, set, ho-ho-GO! 🎅`,
-      `The elves hid your gift behind ${n} games. Show them who's boss! 🧝`,
+      `Santa's sleigh is stuck! Win ${n} holiday games to get your gift delivered.`,
+      `Only ${n} games stand between you and your gift. Ready, set, ho-ho-GO!`,
+      `The elves hid your gift behind ${n} games. Show them who's boss!`,
     ] : [
-      "Santa hid a surprise in here. Win the game to unwrap it! 🎁",
-      "The elves locked your gift inside a game. Think you can crack it? 🧝",
-      "Rudolph bet you can't win this game. Prove him wrong! 🦌",
+      "Santa hid a surprise in here. Win the game to unwrap it!",
+      "The elves locked your gift inside a game. Think you can crack it?",
+      "Rudolph bet you can't win this game. Prove him wrong!",
     ];
     let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
     return lines[h % lines.length];
@@ -191,15 +184,11 @@
       : `<tr><td colspan="6" class="hint">Nobody yet.</td></tr>`;
     $("cards").innerHTML = people.map((p) => {
       const games = gamesOf(p);
-      return `<div class="gift-card"><span class="bow">🎀</span><div class="inner">
-        <span class="corner tl">🎄</span><span class="corner tr">❄️</span>
-        <p class="kicker">✨ Special delivery for ✨</p>
+      return `<div class="gift-card"><div class="inner">
+        <p class="kicker">Special delivery for</p>
         <h3>${esc(p.name)}!</h3>
         <p class="line">${esc(cardLine(p.name, games.length))}</p>
-        <div class="games">${games.map((k) => `<span>${GAMES[k].split(" ")[0]}</span>`).join("")}</div>
         <div class="qr">${qrSvg(linkFor(p))}</div>
-        <small>📱 Point your phone's camera at me!</small>
-        <p class="tiny">Elf-approved. Absolutely no peeking at the North Pole's secrets.</p>
       </div></div>`;
     }).join("");
   }
