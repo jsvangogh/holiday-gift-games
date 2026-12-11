@@ -18,13 +18,14 @@ Other free options work too (Netlify, Cloudflare Pages): any host that serves pl
 1. Open `maker.html` on your site (or double-click it on your computer).
 2. Paste your site's address in step 1.
 3. Add each person: name, games, gift card code, optional note. Tap one game, or tap several in the order you want them played: the code only unlocks after the last one. If someone stops partway, scanning again picks up at their next game.
-4. Click **Download gifts.js**, then upload it to your site, replacing the old `gifts.js` (on GitHub: **Add file → Upload files**, drop it in, commit).
-5. Click **Save backup** and keep that file private: it has the real codes.
-6. Use each person's **test** link to check it, then **Print cards**.
+4. Click **Save backup** and keep that file private: it has the real codes.
+5. Use each person's **test** link to check it, then **Print cards**.
 
-If you change anyone later, download gifts.js again and re-upload it. Existing QR codes keep working.
+There's nothing to upload: each QR code carries the whole gift. To change someone's gift after printing, reprint their card. The QR column shows how dense each code is; long notes make it denser, so keep notes short.
 
-## How the codes stay hidden
-`gifts.js` holds only scrambled (AES-encrypted) data. The key is the random part of each link after `#`, which is printed only on that person's card and never sent to the web server. Someone browsing the site's files can't read the codes. A determined person holding their own card could peek at their own code without playing; nothing more.
+## How the gift fits in the QR code
+Each link ends in a long number after `#` that holds the games, name, note and code, squeezed with `giftlink.js`. Games take 4 bits each, the gift card code about 5 bits a character, and plain lowercase text 5 bits a letter. It's then scrambled, with a check digit so damaged links are rejected, and written as digits, which QR codes store in their compact number mode. The part after `#` is never sent to the web server, so the site never sees any codes. Anyone holding a card can unlock its gift (that's the point of the card), so hand them out to the right people.
+
+Older links that use `gifts.js` (and the demos in `demos.js`) still work.
 
 To remove the demos, empty `demos.js` (keep the line `window.DEMO_GIFTS = {};`).

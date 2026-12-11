@@ -1,4 +1,4 @@
-// Main flow: read the link's token -> find & unlock the gift -> intro -> game -> reveal.
+// Main flow: read the link's token -> unpack the gift (from the link, or gifts.js) -> intro -> game -> reveal.
 (() => {
   const app = document.getElementById("app");
   let ALL = Object.assign({}, window.DEMO_GIFTS || {}, window.GIFTS || {});
@@ -51,10 +51,17 @@
       return;
     }
     const id = await GiftCrypto.idFor(token);
-    if (!ALL[id]) await refreshGifts();
-    const box = ALL[id];
-    let gift;
-    try { gift = box && (await GiftCrypto.open(token, box)); } catch { gift = null; }
+    let box, gift;
+    if (GiftLink.is(token)) {
+      // the whole gift is packed into the link itself (see giftlink.js)
+      gift = GiftLink.decode(token);
+      box = gift && { game: gift.games.join(",") };
+    } else {
+      // older style: the link holds a key to an entry in gifts.js (the demos still work this way)
+      if (!ALL[id]) await refreshGifts();
+      box = ALL[id];
+      try { gift = box && (await GiftCrypto.open(token, box)); } catch { gift = null; }
+    }
     if (!gift) {
       show(`<p class="big">🤔</p><h1>Hmm…</h1><p>This link doesn't match a gift. Try scanning the QR code on your card again.</p>`);
       return;

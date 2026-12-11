@@ -56,7 +56,7 @@
 <div class="wrap">
   <div class="no-print">
     <h1>🎁 Gift Card Maker</h1>
-    <p class="hint">Add each person and their Amazon code. This page scrambles the codes so they only unlock from that person's QR link. Everything stays in this browser; nothing is uploaded.</p>
+    <p class="hint">Add each person and their Amazon code. Each person's whole gift (games, note and code) is packed into their QR code, so there's nothing to upload: just print the cards. Everything stays in this browser.</p>
 
     <h2>1. Your site's address</h2>
     <div class="panel">
@@ -74,21 +74,21 @@
       <label for="code">Amazon gift card code</label>
       <input id="code" placeholder="AB12-CDEFGH-IJKL" autocomplete="off" spellcheck="false">
       <label for="msg">Note (optional, shown with the code)</label>
-      <textarea id="msg" placeholder="Merry Christmas! Love, Joshua"></textarea>
+      <textarea id="msg" maxlength="200" placeholder="Merry Christmas! Love, Joshua"></textarea>
+      <p class="hint" id="msgHint">Short notes keep the QR code easy to scan.</p>
       <div class="row"><button id="add">Add person</button><span id="added" class="ok"></span></div>
     </div>
 
     <h2>3. People</h2>
     <div class="panel">
-      <table><thead><tr><th>Name</th><th>Game</th><th>Code</th><th>Link</th><th></th></tr></thead><tbody id="list"></tbody></table>
+      <table><thead><tr><th>Name</th><th>Game</th><th>Code</th><th>QR</th><th>Link</th><th></th></tr></thead><tbody id="list"></tbody></table>
       <div class="row">
-        <button id="download">Download gifts.js</button>
         <button class="alt" id="backup">Save backup</button>
         <button class="alt" id="restoreBtn">Load backup</button>
         <input type="file" id="restore" accept=".json" hidden>
       </div>
-      <p class="hint">After adding everyone, download <b>gifts.js</b> and replace the one in the site folder, then re-upload the site. Save a backup too: without it, you can't edit the list in another browser.</p>
-      <p class="warn">The backup file contains the real codes, so keep it private. <b>gifts.js</b> is safe to publish: it only holds scrambled data.</p>
+      <p class="hint">Use each <b>test</b> link to check it. Save a backup too: without it, you can't edit the list in another browser.</p>
+      <p class="warn">Each QR code holds the real gift, so anyone with a card can unlock it: hand them to the right people. The backup file has the codes in plain text, so keep it private. To change someone's gift after printing, reprint their card.</p>
     </div>
 
     <h2>4. Print the cards</h2>
@@ -97,7 +97,7 @@
   <div class="cards" id="cards"></div>
 </div>
 
-<script src="crypto.js"></script>
+<script src="giftlink.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script>
 (() => {
@@ -113,7 +113,7 @@
     if (!/^https?:\/\//.test(u)) u = "https://" + u;
     return u.replace(/#.*$/, "").replace(/index\.html$/, "").replace(/\/?$/, "/");
   };
-  const linkFor = (p) => (siteUrl() || "https://YOUR-SITE/") + "#" + p.token;
+  const linkFor = (p) => (siteUrl() || "https://YOUR-SITE/") + "#" + GiftLink.encode({ games: gamesOf(p), name: p.name, code: p.code, message: p.message });
   const save = () => localStorage.setItem("maker:people", JSON.stringify(people));
   // Each person plays one or more games in order. Older entries saved a single `game`.
   const gamesOf = (p) => (p.games || String(p.game || "").split(",")).filter((k) => GAMES[k]);
@@ -136,19 +136,26 @@
     renderPicker();
   });
 
-  function qrSvg(text) {
-    const q = qrcode(0, "M");
-    q.addData(text);
+  // The site address goes in as normal text, the all-digit gift after "#" in the QR code's compact number mode.
+  function qrFor(link) {
+    const q = qrcode(0, "M"), cut = link.indexOf("#") + 1;
+    q.addData(link.slice(0, cut), "Byte");
+    if (cut < link.length) q.addData(link.slice(cut), "Numeric");
     q.make();
-    return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    return q;
+  }
+  const qrSvg = (link) => qrFor(link).createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  function qrSize(link) {
+    const n = qrFor(link).getModuleCount();
+    return n + "×" + n + (n <= 41 ? " · easy" : n <= 49 ? " · fine" : " · dense: shorten the note");
   }
 
   function render() {
     $("list").innerHTML = people.length ? people.map((p, i) => `<tr>
-      <td>${esc(p.name)}</td><td>${gamesOf(p).map((k) => GAMES[k]).join(" → ")}</td><td><code>${esc(p.code)}</code></td>
+      <td>${esc(p.name)}</td><td>${gamesOf(p).map((k) => GAMES[k]).join(" → ")}</td><td><code>${esc(p.code)}</code></td><td class="hint">${esc(qrSize(linkFor(p)))}</td>
       <td><a href="${esc(linkFor(p))}" target="_blank">test</a></td>
       <td><button class="danger" data-del="${i}">Remove</button></td></tr>`).join("")
-      : `<tr><td colspan="5" class="hint">Nobody yet.</td></tr>`;
+      : `<tr><td colspan="6" class="hint">Nobody yet.</td></tr>`;
     $("cards").innerHTML = people.map((p) => `<div class="gift-card">
       <h3>Merry Christmas, ${esc(p.name)}!</h3>
       <p>${gamesOf(p).length > 1 ? `Scan and beat ${gamesOf(p).length} games to unlock your gift 🎁` : "Scan to play for your gift 🎁"}</p>
@@ -156,13 +163,21 @@
       <small>Open your phone's camera and point it at the code.</small></div>`).join("");
   }
 
+  // live QR size while typing, so long notes don't sneak up on you
+  function msgHint() {
+    const p = { games: chosen.length ? chosen : ["bowl"], name: $("name").value || "Name", code: $("code").value || "AB12-CDEFGH-IJKL", message: $("msg").value };
+    $("msgHint").textContent = "QR code for this gift: " + qrSize((siteUrl() || "https://YOUR-SITE/") + "#" + GiftLink.encode(p)) + ". Short notes keep it easy to scan.";
+  }
+  for (const id of ["name", "code", "msg"]) $(id).addEventListener("input", msgHint);
+  $("picker").addEventListener("click", msgHint);
+
   $("site").addEventListener("input", () => { localStorage.setItem("maker:site", $("site").value.trim()); render(); });
 
   $("add").onclick = () => {
     const name = $("name").value.trim(), code = $("code").value.trim();
     if (!name || !code) { alert("Please fill in a name and a code."); return; }
     if (!chosen.length) { alert("Please pick at least one game."); return; }
-    people.push({ name, games: [...chosen], code, message: $("msg").value.trim(), token: GiftCrypto.newToken() });
+    people.push({ name, games: [...chosen], code, message: $("msg").value.trim() });
     save(); render();
     $("name").value = ""; $("code").value = ""; $("msg").value = "";
     $("added").textContent = "Added " + name + " ✓";
@@ -172,7 +187,7 @@
   $("list").addEventListener("click", (e) => {
     const i = e.target.dataset.del;
     if (i == null) return;
-    if (!confirm("Remove " + people[i].name + "? Their current QR code will stop working after you re-upload gifts.js.")) return;
+    if (!confirm("Remove " + people[i].name + "? (Any card already printed for them keeps working.)")) return;
     people.splice(+i, 1); save(); render();
   });
 
@@ -182,15 +197,6 @@
     a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-
-  $("download").onclick = async () => {
-    const lines = [];
-    for (const p of people) {
-      const box = await GiftCrypto.seal(p.token, { name: p.name, code: p.code, message: p.message });
-      lines.push(`  ${JSON.stringify(await GiftCrypto.idFor(p.token))}: ${JSON.stringify({ game: gamesOf(p).join(","), ...box })},`);
-    }
-    download("gifts.js", `// Made with maker.html on ${new Date().toLocaleDateString()}. Scrambled data only; safe to publish.\nwindow.GIFTS = {\n${lines.join("\n")}\n};\n`, "text/javascript");
-  };
 
   $("backup").onclick = () => download("gift-backup-PRIVATE.json", JSON.stringify({ site: $("site").value.trim(), people }, null, 2), "application/json");
   $("restoreBtn").onclick = () => $("restore").click();
