@@ -1,4 +1,6 @@
 // Sleigh Catch: slide the sleigh to catch falling presents. Lumps of coal knock one present off.
+// Presents and coal drop on separate timers; coal comes faster as your score climbs, so the sky gets
+// busier near the end.
 (window.GAMES ||= {}).catch = {
   title: "Sleigh Catch",
   icon: "🛷",
@@ -22,16 +24,22 @@
 
     const sled = { x: W / 2, target: W / 2, size: 64 };
     const items = [];
-    let caught = 0, spawnIn = 0.3, elapsed = 0, last = performance.now(), running = true;
+    let caught = 0, giftIn = 0.3, coalIn = 1, elapsed = 0, last = performance.now(), running = true;
 
     const move = (e) => { const r = canvas.getBoundingClientRect(); sled.target = e.clientX - r.left; };
     canvas.addEventListener("pointerdown", move);
     canvas.addEventListener("pointermove", move);
 
-    function spawn() {
-      const coal = caught > 1 && Math.random() < 0.3;
+    const giftEvery = () => Math.max(0.45, 1.0 - caught * 0.03) * (0.7 + Math.random() * 0.6);
+    const coalEvery = () => (2.6 / (1 + caught / 4)) * (0.7 + Math.random() * 0.6); // ~1.7s at 2 caught, ~0.3s near 30
+
+    function spawn(coal) {
+      // keep coal from landing right on top of a present that just appeared, so every present stays catchable
+      let x = 30 + Math.random() * (W - 60);
+      for (let t = 0; coal && t < 6 && items.some((o) => !o.coal && o.y < 60 && Math.abs(o.x - x) < 55); t++)
+        x = 30 + Math.random() * (W - 60);
       items.push({
-        x: 30 + Math.random() * (W - 60), y: -30,
+        x, y: -30,
         vy: 1.5 * (170 + Math.min(caught, 20) * 12 + Math.random() * 50), // 50% faster than the original; stops speeding up after 20 catches
         coal, emoji: coal ? "🪨" : ["🎁", "🎁", "🎁", "🍬", "⭐"][(Math.random() * 5) | 0],
         spin: Math.random() * 6, size: 40,
@@ -42,8 +50,12 @@
       if (!running) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now; elapsed += dt;
-      spawnIn -= dt;
-      if (spawnIn <= 0) { spawn(); spawnIn = Math.max(0.45, 1.0 - caught * 0.03) * (0.7 + Math.random() * 0.6); }
+      giftIn -= dt;
+      if (giftIn <= 0) { spawn(false); giftIn = giftEvery(); }
+      if (caught >= 2) {
+        coalIn -= dt;
+        if (coalIn <= 0) { spawn(true); coalIn = coalEvery(); }
+      }
 
       sled.x += (sled.target - sled.x) * Math.min(1, dt * 14);
       sled.x = Math.max(sled.size / 2, Math.min(W - sled.size / 2, sled.x));
@@ -71,9 +83,10 @@
         }
         if (it.y > H + 40) { items.splice(i, 1); continue; }
         ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(Math.sin(it.spin * 2) * 0.25);
+        ctx.fillStyle = "#000"; // solid fill so the emoji isn't drawn faded in some browsers
         ctx.font = it.size + "px serif"; ctx.fillText(it.emoji, 0, 0); ctx.restore();
       }
-      ctx.save(); ctx.translate(sled.x, sledY); ctx.scale(-1, 1);
+      ctx.save(); ctx.translate(sled.x, sledY); ctx.scale(-1, 1); ctx.fillStyle = "#000";
       ctx.font = sled.size + "px serif"; ctx.fillText("🛷", 0, 0); ctx.restore();
       if (elapsed < 3.5) {
         ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "600 18px system-ui";
