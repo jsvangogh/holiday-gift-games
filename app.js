@@ -113,8 +113,10 @@
     let head;
     if (justWon) head = `<p class="big">⭐</p><h1>Game ${at} of ${games.length} done!</h1>${lineup(games, at)}<p>Next up:</p>`;
     else if (at > 0) head = `<p class="big">${game.icon}</p><h1>Welcome back, ${esc(gift.name)}!</h1>${lineup(games, at)}<p>You've beaten ${at} of ${games.length} games. Next up:</p>`;
-    else if (many) head = `<p class="big">🎁</p><h1>Hi ${esc(gift.name)}!</h1><p>Your gift is locked behind <b>${games.length} games</b>. Beat them all to unlock it!</p>${lineup(games, 0)}`;
-    else head = `<p class="big">${game.icon}</p><h1>Hi ${esc(gift.name)}!</h1><p>Your gift is hidden inside a little game.</p>`;
+    else {
+      const santa = `<p>Hohoho, Merry Christmas! Santa's on his way with your gift but needs your help! Use your skills to help with his holiday deliveries!</p>`;
+      head = `<p class="big">🎅</p><h1>Hi ${esc(gift.name)}!</h1>${santa}${many ? lineup(games, 0) : ""}`;
+    }
     const s = show(`${head}
       <p><b>${many ? `${at + 1}. ` : ""}${esc(game.title)}</b><br>${esc(game.howTo)}</p>
       <button class="btn">${justWon ? "Next game!" : "Let's play!"}</button>`);
