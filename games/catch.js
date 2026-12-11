@@ -32,7 +32,7 @@
       const coal = caught > 1 && Math.random() < 0.3;
       items.push({
         x: 30 + Math.random() * (W - 60), y: -30,
-        vy: 170 + Math.min(caught, GOAL) * 12 + Math.random() * 50,
+        vy: 1.5 * (170 + Math.min(caught, GOAL) * 12 + Math.random() * 50), // falls 50% faster than the original
         coal, emoji: coal ? "🪨" : ["🎁", "🎁", "🎁", "🍬", "⭐"][(Math.random() * 5) | 0],
         spin: Math.random() * 6, size: 40,
       });
