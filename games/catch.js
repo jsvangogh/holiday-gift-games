@@ -2,9 +2,9 @@
 (window.GAMES ||= {}).catch = {
   title: "Sleigh Catch",
   icon: "🛷",
-  howTo: "Slide your finger to steer the sleigh. Catch 20 presents, and dodge the coal!",
+  howTo: "Slide your finger to steer the sleigh. Catch 30 presents, and dodge the coal!",
   start(container, done) {
-    const GOAL = 20;
+    const GOAL = 30;
     const { stage, progress } = GameKit.frame(container, "🎁 0 / " + GOAL);
     const label = container.querySelector(".label");
     const canvas = document.createElement("canvas");
@@ -32,7 +32,7 @@
       const coal = caught > 1 && Math.random() < 0.3;
       items.push({
         x: 30 + Math.random() * (W - 60), y: -30,
-        vy: 1.5 * (170 + Math.min(caught, GOAL) * 12 + Math.random() * 50), // falls 50% faster than the original
+        vy: 1.5 * (170 + Math.min(caught, 20) * 12 + Math.random() * 50), // 50% faster than the original; stops speeding up after 20 catches
         coal, emoji: coal ? "🪨" : ["🎁", "🎁", "🎁", "🍬", "⭐"][(Math.random() * 5) | 0],
         spin: Math.random() * 6, size: 40,
       });
